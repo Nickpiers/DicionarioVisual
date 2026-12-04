@@ -293,14 +293,11 @@ export function FormularioContribuicao({
               </CampoSelecao>
             )}
             <CampoSelecao
-              rotulo="Classe gramatical *"
+              rotulo="Classe gramatical (opcional)"
               name="categoria"
-              required
               defaultValue=""
             >
-              <option value="" disabled>
-                Selecione uma classe
-              </option>
+              <option value="">Não informar</option>
               {classesGramaticais.map((c) => (
                 <option key={c} value={c}>
                   {capitalizar(c)}

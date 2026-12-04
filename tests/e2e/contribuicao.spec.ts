@@ -6,7 +6,7 @@ test("envia uma nova palavra com pedido de gravação", async ({ page }) => {
   await page.goto("/contribuir");
 
   await page.getByLabel("Termo ou palavra *").fill("Escola");
-  await page.getByLabel("Classe gramatical *").selectOption("substantivo");
+  await page.getByLabel("Classe gramatical (opcional)").selectOption("substantivo");
   await page.getByLabel("Nome do sentido *").fill("Lugar de estudo");
   await page.getByLabel("Definição em português *").fill("Lugar onde as pessoas aprendem.");
   await page.getByLabel(/Confirmo que as informações são verdadeiras/).check();
@@ -27,6 +27,20 @@ test("envia uma nova palavra com pedido de gravação", async ({ page }) => {
       mode: "RECORDING_REQUEST",
     },
   ]);
+});
+
+test("envia sem classe gramatical, que é opcional", async ({ page }) => {
+  const api = await usarApiFalsa(page, { logado: true });
+  await page.goto("/contribuir");
+
+  await page.getByLabel("Termo ou palavra *").fill("Escola");
+  await page.getByLabel("Nome do sentido *").fill("Lugar de estudo");
+  await page.getByLabel("Definição em português *").fill("Lugar onde as pessoas aprendem.");
+  await page.getByLabel(/Confirmo que as informações são verdadeiras/).check();
+  await page.getByRole("button", { name: "Enviar para aprovação" }).click();
+
+  await expect(page).toHaveURL(/\/contribuir\/enviado/);
+  expect(api.contribuicoes[0]).toMatchObject({ grammaticalClass: null });
 });
 
 test("e-mail não verificado não consegue enviar", async ({ page }) => {
