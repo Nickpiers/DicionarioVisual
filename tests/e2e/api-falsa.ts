@@ -114,6 +114,7 @@ const PALAVRA_EM_REVISAO: AdminWordApi = {
       explanation: "Lugar onde as pessoas aprendem.",
       example: "Eu vou à escola de manhã.",
       grammaticalClass: "substantivo",
+      category: null,
       youtubeVideoId: null,
       imageKey: null,
       imageUrl: null,

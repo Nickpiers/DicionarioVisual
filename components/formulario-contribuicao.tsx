@@ -21,7 +21,7 @@ type EstadoSentido = {
   /**
    * "upload": a pessoa envia o vídeo (direto ao armazenamento, com o aceite do
    * termo de imagem). "comissao": pede que a equipe grave o sinal. A imagem
-   * ainda não é enviada pela API.
+   * de apoio é opcional nos dois casos.
    */
   video: "upload" | "comissao";
   arquivoVideo: File | null;
@@ -130,12 +130,13 @@ export function FormularioContribuicao({
       {
         termo,
         classeGramatical: texto("categoria"),
-        // Fonte, e-mail de contato e imagem ainda não existem na API.
+        // Fonte e e-mail de contato ainda não existem na API.
         sentidos: sentidos.map((s) => ({
           nome: texto(`nome-${s.id}`),
           definicao: texto(`definicao-${s.id}`),
           exemplo: texto(`exemplo-${s.id}`),
           video: s.video === "upload" ? s.arquivoVideo : null,
+          imagem: s.arquivoImagem,
         })),
       },
       (indice, fracao) =>
@@ -450,9 +451,8 @@ export function FormularioContribuicao({
               </div>
               {sentido.arquivoImagem && (
                 <Alerta tipo="info">
-                  O envio de imagem pelo site ainda não está disponível: a
-                  imagem escolhida não será enviada. A equipe escolhe a imagem
-                  ao publicar.
+                  A imagem é opcional e passa pela revisão da equipe junto com
+                  o sentido: ela só é publicada se for aprovada.
                 </Alerta>
               )}
               {sentido.video === "upload" && (

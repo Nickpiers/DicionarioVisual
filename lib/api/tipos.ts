@@ -92,6 +92,8 @@ export type ContribuicaoApi = {
   /** Com mode VIDEO_UPLOAD: aceite do termo de autorização de uso de imagem. */
   consentAccepted?: boolean;
   consentVersion?: string | null;
+  /** Imagem de apoio (opcional): chave devolvida por POST /api/contributions/uploads com kind IMAGE. */
+  imageKey?: string | null;
 };
 
 /** Resposta de POST /api/contributions/uploads. */
@@ -142,6 +144,7 @@ export type AdminSenseApi = {
   explanation: string;
   example: string | null;
   grammaticalClass: string | null;
+  category: string | null;
   youtubeVideoId: string | null;
   /** Valor gravado: reenviar para manter a imagem. */
   imageKey: string | null;
@@ -164,6 +167,13 @@ export type AdminSenseApi = {
     videoUrl?: string | null;
     consentAcceptedAt?: string | null;
     consentVersion?: string | null;
+    /**
+     * Imagem de apoio enviada pelo colaborador, guardada em privado. Para
+     * publicá-la, envie este valor como imageKey na aprovação ou na edição.
+     */
+    imageKey?: string | null;
+    /** Endereço temporário (5 minutos) dessa imagem. */
+    imageUrl?: string | null;
   } | null;
 };
 
@@ -186,6 +196,24 @@ export type AprovacaoApi = {
   /** Chave devolvida pelo envio da imagem; ausente mantém a imagem atual. */
   imageKey?: string;
   reviewNote?: string;
+};
+
+/**
+ * Corpo de PUT /api/admin/words/{wordId}/senses/{senseId}: substitui o
+ * conteúdo do sentido sem mudar o status. Campo opcional ausente é apagado.
+ */
+export type EdicaoSentidoApi = {
+  version: number;
+  title: string;
+  explanation: string;
+  example?: string;
+  grammaticalClass?: string;
+  category?: string;
+  youtubeVideo?: string;
+  /** Ausente retira a imagem; reenviar o valor atual a mantém. */
+  imageKey?: string;
+  order?: number;
+  source?: FonteSentido;
 };
 
 /* Administração ------------------------------------------------------- */

@@ -8,6 +8,7 @@ import type {
   AdminSenseApi,
   AdminWordApi,
   AprovacaoApi,
+  EdicaoSentidoApi,
   ItemFilaApi,
 } from "@/lib/api/tipos";
 import {
@@ -19,6 +20,7 @@ import {
   aprovar,
   carregarFila,
   carregarPalavraAdmin,
+  editarSentido,
   enviarImagem,
   marcarParaGravacao,
   rejeitar,
@@ -296,6 +298,13 @@ function PainelRevisao({
     if (proximo) setSentidoId(proximo.senseId);
   };
 
+  /** Alterações salvas sem decisão: continua no mesmo sentido. */
+  const aoSalvar = (palavra: AdminWordApi, texto: string) => {
+    setEstado({ tipo: "pronto", palavra });
+    aoAtualizar(palavra);
+    setAviso({ tipo: "sucesso", texto });
+  };
+
   const aoConflito = async () => {
     const palavra = await recarregar();
     if (palavra) aoAtualizar(palavra);
@@ -410,6 +419,7 @@ function PainelRevisao({
           palavra={palavra}
           sentido={sentido}
           aoDecidir={aoDecidir}
+          aoSalvar={aoSalvar}
           aoConflito={aoConflito}
         />
       )}
@@ -428,15 +438,24 @@ type Rascunho = {
   observacao: string;
 };
 
+/**
+ * Origem da imagem de apoio na tela: a já gravada no sentido, a enviada pelo
+ * colaborador com a sugestão (ainda privada), um arquivo novo escolhido aqui
+ * ou nenhuma.
+ */
+type OrigemImagem = "atual" | "sugestao" | "nova" | "nenhuma";
+
 function RevisaoSentido({
   palavra,
   sentido,
   aoDecidir,
+  aoSalvar,
   aoConflito,
 }: {
   palavra: AdminWordApi;
   sentido: AdminSenseApi;
   aoDecidir: (palavra: AdminWordApi, texto: string) => void;
+  aoSalvar: (palavra: AdminWordApi, texto: string) => void;
   aoConflito: () => void;
 }) {
   const original: Rascunho = {
@@ -450,23 +469,80 @@ function RevisaoSentido({
   const [rascunho, setRascunho] = useState(original);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  /** Imagem nova escolhida; só é enviada ao aprovar. */
+  const contribuicao = sentido.contribution;
+  /** Imagem enviada pelo colaborador e ainda não usada (privada até a decisão). */
+  const imagemSugestao = contribuicao?.imageKey ?? null;
+  const origemInicial: OrigemImagem = sentido.imageKey
+    ? "atual"
+    : imagemSugestao
+      ? "sugestao"
+      : "nenhuma";
+  const [origemImagem, setOrigemImagem] = useState<OrigemImagem>(origemInicial);
+  /** Imagem nova escolhida; só é enviada ao salvar ou aprovar. */
   const [imagem, setImagem] = useState<File | null>(null);
   const [previa, setPrevia] = useState<string | null>(null);
   const [progressoImagem, setProgressoImagem] = useState<number | null>(null);
   const aberto = emAberto(sentido);
   const idVideo = idDoYoutube(rascunho.video);
-  const contribuicao = sentido.contribution;
 
   // Prévia local da imagem escolhida; o endereço é liberado ao trocar ou sair.
   const escolherImagem = (arquivo: File | null) => {
     setImagem(arquivo);
     setPrevia(arquivo ? URL.createObjectURL(arquivo) : null);
+    setOrigemImagem(arquivo ? "nova" : origemInicial);
   };
   useEffect(() => () => {
     if (previa) URL.revokeObjectURL(previa);
   }, [previa]);
-  const imagemExibida = previa ?? sentido.imageUrl;
+  const imagemExibida = {
+    atual: sentido.imageUrl,
+    sugestao: contribuicao?.imageUrl ?? null,
+    nova: previa,
+    nenhuma: null,
+  }[origemImagem];
+
+  /** Envia a imagem nova, se houver, e devolve a chave a gravar conforme a origem. */
+  const chaveDaImagem = async (): Promise<string | undefined> => {
+    if (origemImagem === "nova" && imagem) {
+      setProgressoImagem(0);
+      const chave = await enviarImagem(imagem, setProgressoImagem);
+      setProgressoImagem(null);
+      return chave;
+    }
+    if (origemImagem === "sugestao" && imagemSugestao) return imagemSugestao;
+    if (origemImagem === "atual" && sentido.imageKey) return sentido.imageKey;
+    return undefined;
+  };
+
+  /** Conteúdo completo do sentido, como o PUT espera (campo ausente é apagado). */
+  const conteudoCompleto = (
+    version: number,
+    imageKey: string | undefined,
+  ): EdicaoSentidoApi => ({
+    version,
+    title: rascunho.titulo.trim(),
+    explanation: rascunho.definicao.trim(),
+    example: rascunho.exemplo.trim() || undefined,
+    grammaticalClass: rascunho.classe.trim() || undefined,
+    category: sentido.category ?? undefined,
+    youtubeVideo: idVideo ?? undefined,
+    imageKey,
+    order: sentido.order ?? undefined,
+    source: sentido.source,
+  });
+
+  /** Confere os textos obrigatórios; devolve a mensagem de erro, se houver. */
+  const textosInvalidos = () => {
+    const titulo = rascunho.titulo.trim();
+    const definicao = rascunho.definicao.trim();
+    if (titulo.length < 3 || titulo.length > 80) {
+      return "O nome do sentido precisa ter de 3 a 80 caracteres.";
+    }
+    if (definicao.length < 10 || definicao.length > 500) {
+      return "A definição precisa ter de 10 a 500 caracteres.";
+    }
+    return null;
+  };
 
   const mudar = (campo: keyof Rascunho, valor: string) =>
     setRascunho((r) => ({ ...r, [campo]: valor }));
@@ -496,16 +572,13 @@ function RevisaoSentido({
       setErro("Informe o link ou o id do vídeo em Libras no YouTube. Nenhum sentido é publicado sem vídeo.");
       return;
     }
+    const invalido = textosInvalidos();
+    if (invalido) {
+      setErro(invalido);
+      return;
+    }
     const titulo = rascunho.titulo.trim();
     const definicao = rascunho.definicao.trim();
-    if (titulo.length < 3 || titulo.length > 80) {
-      setErro("O nome do sentido precisa ter de 3 a 80 caracteres.");
-      return;
-    }
-    if (definicao.length < 10 || definicao.length > 500) {
-      setErro("A definição precisa ter de 10 a 500 caracteres.");
-      return;
-    }
     // Só envia os textos alterados: os enviados substituem os do colaborador.
     const dados: AprovacaoApi = { version: palavra.version, youtubeVideo: idVideo };
     if (titulo !== original.titulo) dados.title = titulo;
@@ -516,16 +589,60 @@ function RevisaoSentido({
     void decidir(
       "aprovar",
       async () => {
-        // A imagem vai primeiro ao armazenamento; a API a publica junto com o sentido.
-        if (imagem) {
-          setProgressoImagem(0);
-          dados.imageKey = await enviarImagem(imagem, setProgressoImagem);
-          setProgressoImagem(null);
+        // Na aprovação, imagem ausente mantém a gravada. Para tirá-la, o
+        // conteúdo é salvo antes (sem imagem) e a aprovação segue na versão nova.
+        if (origemImagem === "nenhuma" && sentido.imageKey) {
+          const salva = await editarSentido(
+            palavra.wordId,
+            sentido.senseId,
+            conteudoCompleto(palavra.version, undefined),
+          );
+          dados.version = salva.version;
+        } else if (origemImagem !== "atual") {
+          // A imagem nova vai primeiro ao armazenamento; a API a publica com o sentido.
+          dados.imageKey = await chaveDaImagem();
         }
         return aprovar(palavra.wordId, sentido.senseId, dados);
       },
       `Sentido “${titulo}” aprovado e publicado.`,
     );
+  };
+
+  /** Salva o conteúdo sem decidir: o status do sentido não muda. */
+  const salvarAlteracoes = () => {
+    const invalido = textosInvalidos();
+    if (invalido) {
+      setErro(invalido);
+      return;
+    }
+    if (rascunho.video.trim() && !idVideo) {
+      setErro("Link do vídeo não reconhecido. Use um link do YouTube ou o id de 11 caracteres, ou deixe em branco.");
+      return;
+    }
+    setOcupado("salvar");
+    setErro(null);
+    void (async () => {
+      try {
+        const imageKey = await chaveDaImagem();
+        const salva = await editarSentido(
+          palavra.wordId,
+          sentido.senseId,
+          conteudoCompleto(palavra.version, imageKey),
+        );
+        aoSalvar(
+          salva,
+          `Alterações salvas. O sentido continua ${sentido.status === "IN_RECORDING" ? "em gravação" : "em análise"}.`,
+        );
+      } catch (e) {
+        setProgressoImagem(null);
+        if (e instanceof ErroApi && e.status === 409) {
+          aoConflito();
+        } else {
+          setErro(mensagemDeErro(e));
+          setOcupado(null);
+        }
+      }
+    })();
   };
 
   const rejeitarSentido = () => {
@@ -574,6 +691,7 @@ function RevisaoSentido({
               {contribuicao.mode === "RECORDING_REQUEST"
                 ? "Pediu gravação à equipe"
                 : "Enviou vídeo"}
+              {contribuicao.imageKey && " • Enviou imagem"}
             </span>
             {contribuicao.mode === "VIDEO_UPLOAD" && (
               <div className="mt-3">
@@ -652,7 +770,7 @@ function RevisaoSentido({
         </div>
         {aberto && (
           <span className="text-[.76rem] text-muted">
-            As alterações serão usadas na publicação.
+            Salve sem decidir ou use as alterações ao aprovar.
           </span>
         )}
       </div>
@@ -746,6 +864,7 @@ function RevisaoSentido({
             </span>
             {imagemExibida ? (
               <Image
+                key={imagemExibida}
                 src={imagemExibida}
                 alt={`Imagem de apoio: ${rascunho.titulo}`}
                 width={1200}
@@ -757,7 +876,7 @@ function RevisaoSentido({
               <div className="flex aspect-video flex-col items-center justify-center rounded-[12px] border-2 border-dashed border-[#98aec5] bg-white p-4 text-center text-muted">
                 <Icone nome="image" tamanho={26} className="text-blue" />
                 <strong className="mt-2 text-navy">Sem imagem</strong>
-                {sentido.imageKey && (
+                {origemImagem === "atual" && sentido.imageKey && (
                   <small className="mt-1 block break-all">{sentido.imageKey}</small>
                 )}
               </div>
@@ -772,12 +891,36 @@ function RevisaoSentido({
                 ? sentido.imageUrl
                   ? "Imagem publicada com o sentido."
                   : "Sentido sem imagem de apoio."
-                : imagem
-                  ? "Nova imagem: será publicada junto com o sentido."
-                  : sentido.imageUrl
-                    ? "Opcional. Escolha outra imagem para trocar."
-                    : "Opcional. A imagem é publicada junto com o sentido."}
+                : {
+                    nova: "Nova imagem: vai junto ao salvar ou aprovar.",
+                    sugestao:
+                      "Imagem enviada pela pessoa: só é publicada se você salvar ou aprovar com ela.",
+                    atual: "Imagem do sentido. Escolha outra para trocar.",
+                    nenhuma: "Opcional. Sem imagem de apoio.",
+                  }[origemImagem]}
             </small>
+            {aberto && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {imagemSugestao && origemImagem !== "sugestao" && (
+                  <Botao
+                    variante="secondary"
+                    icone="image"
+                    onClick={() => setOrigemImagem("sugestao")}
+                  >
+                    Usar a imagem enviada pela pessoa
+                  </Botao>
+                )}
+                {origemImagem !== "nenhuma" && (
+                  <Botao
+                    variante="secondary"
+                    icone="x"
+                    onClick={() => setOrigemImagem("nenhuma")}
+                  >
+                    Remover imagem
+                  </Botao>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -803,6 +946,18 @@ function RevisaoSentido({
 
       {aberto && (
         <div className="mt-[18px] grid gap-[9px]">
+          <Botao
+            variante="secondary"
+            icone="check"
+            disabled={ocupado !== null}
+            onClick={salvarAlteracoes}
+          >
+            {ocupado !== "salvar"
+              ? "Salvar alterações sem decidir"
+              : progressoImagem !== null
+                ? `Enviando imagem… ${Math.round(progressoImagem * 100)}%`
+                : "Salvando…"}
+          </Botao>
           {sentido.status === "PENDING" && (
             <Botao
               variante="secondary"

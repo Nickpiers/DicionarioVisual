@@ -41,6 +41,14 @@ export async function enviarArquivo(
   return preparado.key;
 }
 
+/** Tipos de imagem aceitos pela API (até 2 MB), pela extensão do arquivo. */
+export const TIPOS_IMAGEM: Record<string, string> = {
+  webp: "image/webp",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+};
+
 /** Tipo do arquivo pela extensão quando o navegador não informa um tipo aceito. */
 export function tipoDoArquivo(arquivo: File, tipos: Record<string, string>) {
   if (Object.values(tipos).includes(arquivo.type)) return arquivo.type;

@@ -11,7 +11,7 @@ import type {
   MinhaContribuicaoApi,
   SituacaoSentido,
 } from "./api/tipos";
-import { enviarArquivo, tipoDoArquivo } from "./envio-arquivo";
+import { enviarArquivo, TIPOS_IMAGEM, tipoDoArquivo } from "./envio-arquivo";
 import { requisitarAutenticado } from "./sessao";
 
 /** Classes gramaticais oferecidas no formulário (campo livre na API). */
@@ -34,6 +34,8 @@ export type NovoSentido = {
   exemplo: string;
   /** Vídeo em Libras enviado pela pessoa; sem vídeo, o pedido é de gravação pela equipe. */
   video: File | null;
+  /** Imagem de apoio (opcional); a equipe decide se a publica com o sentido. */
+  imagem: File | null;
 };
 
 /** Versão do texto do termo de autorização de imagem mostrado no formulário. */
@@ -64,6 +66,17 @@ function enviarVideo(
   );
 }
 
+/** Envia a imagem de apoio ao armazenamento e devolve a chave dela. */
+function enviarImagemSugestao(arquivo: File): Promise<string> {
+  const tipo = tipoDoArquivo(arquivo, TIPOS_IMAGEM);
+  return enviarArquivo(
+    "/api/contributions/uploads",
+    { kind: "IMAGE", contentType: tipo, sizeBytes: arquivo.size },
+    arquivo,
+    "Não foi possível enviar a imagem. Verifique a conexão e tente de novo.",
+  );
+}
+
 export type NovaContribuicao = {
   termo: string;
   classeGramatical: string;
@@ -80,7 +93,8 @@ export type ResultadoEnvio = {
  * A API recebe um sentido por vez, então cada sentido do formulário vira uma
  * sugestão. Sentido com vídeo: primeiro o arquivo vai para o armazenamento,
  * depois a sugestão segue com a chave dele e o aceite do termo. Sem vídeo, é
- * um pedido de gravação pela equipe. A imagem ainda não é enviada.
+ * um pedido de gravação pela equipe. A imagem de apoio, se houver, vai ao
+ * armazenamento do mesmo jeito e segue como imageKey.
  */
 export async function enviarContribuicao(
   nova: NovaContribuicao,
@@ -92,12 +106,16 @@ export async function enviarContribuicao(
       const videoKey = sentido.video
         ? await enviarVideo(sentido.video, (f) => aoProgredir?.(indice, f))
         : null;
+      const imageKey = sentido.imagem
+        ? await enviarImagemSugestao(sentido.imagem)
+        : null;
       const corpo: ContribuicaoApi = {
         term: nova.termo.trim(),
         title: sentido.nome.trim(),
         explanation: sentido.definicao.trim(),
         example: sentido.exemplo.trim() || null,
         grammaticalClass: nova.classeGramatical.trim() || null,
+        ...(imageKey ? { imageKey } : {}),
         ...(videoKey
           ? {
               mode: "VIDEO_UPLOAD" as const,

@@ -8,9 +8,10 @@
 import type {
   AdminWordApi,
   AprovacaoApi,
+  EdicaoSentidoApi,
   FilaModeracaoApi,
 } from "./api/tipos";
-import { enviarArquivo, tipoDoArquivo } from "./envio-arquivo";
+import { enviarArquivo, TIPOS_IMAGEM, tipoDoArquivo } from "./envio-arquivo";
 import { requisitarAutenticado } from "./sessao";
 
 export function carregarFila(cursor?: string | null) {
@@ -66,13 +67,20 @@ export function rejeitar(
   return acao(wordId, senseId, "reject", { version, reviewNote });
 }
 
-/** Tipos de imagem aceitos pela API (até 2 MB). */
-const TIPOS_IMAGEM: Record<string, string> = {
-  webp: "image/webp",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-};
+/**
+ * Salva o conteúdo do sentido sem mudar o status (a sugestão continua em
+ * análise ou em gravação). Substitui o conteúdo: envie o sentido completo.
+ */
+export function editarSentido(
+  wordId: string,
+  senseId: string,
+  dados: EdicaoSentidoApi,
+) {
+  return requisitarAutenticado<AdminWordApi>(
+    `/api/admin/words/${encodeURIComponent(wordId)}/senses/${encodeURIComponent(senseId)}`,
+    { metodo: "PUT", corpo: dados },
+  );
+}
 
 /**
  * Envia a imagem do sentido ao armazenamento. A chave devolvida vai como

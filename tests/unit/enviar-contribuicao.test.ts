@@ -18,11 +18,16 @@ const { enviarContribuicao, VERSAO_TERMO_IMAGEM } = await import(
   "@/lib/contribuicoes"
 );
 
-const sentido = (nome: string, video: File | null = null) => ({
+const sentido = (
+  nome: string,
+  video: File | null = null,
+  imagem: File | null = null,
+) => ({
   nome: ` ${nome} `,
   definicao: "Uma definição qualquer.",
   exemplo: "",
   video,
+  imagem,
 });
 
 beforeEach(() => {
@@ -79,6 +84,28 @@ describe("enviarContribuicao", () => {
       consentAccepted: true,
       consentVersion: VERSAO_TERMO_IMAGEM,
       grammaticalClass: null,
+    });
+  });
+
+  it("envia a imagem opcional antes e manda a chave junto", async () => {
+    enviarArquivo.mockResolvedValue("incoming/u/img-1.png");
+    requisitarAutenticado.mockResolvedValue({});
+    const imagem = new File(["xy"], "apoio.png", { type: "image/png" });
+
+    await enviarContribuicao({
+      termo: "Banco",
+      classeGramatical: "",
+      sentidos: [sentido("Assento", null, imagem)],
+    });
+
+    expect(enviarArquivo.mock.calls[0][1]).toEqual({
+      kind: "IMAGE",
+      contentType: "image/png",
+      sizeBytes: 2,
+    });
+    expect(requisitarAutenticado.mock.calls[0][1].corpo).toMatchObject({
+      mode: "RECORDING_REQUEST",
+      imageKey: "incoming/u/img-1.png",
     });
   });
 
