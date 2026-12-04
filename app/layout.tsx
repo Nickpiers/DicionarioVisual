@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { BarraInferior } from "@/components/barra-inferior";
 import { Cabecalho } from "@/components/cabecalho";
 import { Rodape } from "@/components/rodape";
+import { VLibras } from "@/components/vlibras";
 import "./globals.css";
 
 // Mesmos arquivos (latin, v12, com hinting) que o design carrega do Google Fonts.
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Rodape />
           <BarraInferior />
         </div>
+        <VLibras />
       </body>
     </html>
   );
