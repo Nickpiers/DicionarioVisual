@@ -173,17 +173,6 @@ export function ConsultaSentidos({ palavra }: { palavra: Palavra }) {
           <span>Adicionar novo sentido</span>
         </Link>
       </aside>
-
-      <aside className="mt-4 flex gap-[14px] rounded-[14px] bg-blue-soft p-[18px]">
-        <Icone nome="info" />
-        <div>
-          <strong>Qual sentido faz mais sentido?</strong>
-          <p className="mt-[2px] mb-0 text-muted">
-            Observe o contexto da frase. A mesma palavra pode mudar de
-            significado.
-          </p>
-        </div>
-      </aside>
     </>
   );
 }
