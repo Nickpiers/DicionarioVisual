@@ -109,6 +109,23 @@ describe("enviarContribuicao", () => {
     });
   });
 
+  it("com link do YouTube manda o link e o aceite, sem enviar arquivo", async () => {
+    requisitarAutenticado.mockResolvedValue({});
+
+    await enviarContribuicao({
+      termo: "Banco",
+      classeGramatical: "",
+      sentidos: [{ ...sentido("Assento"), linkYoutube: " https://youtu.be/dQw4w9WgXcQ " }],
+    });
+
+    expect(enviarArquivo).not.toHaveBeenCalled();
+    expect(requisitarAutenticado.mock.calls[0][1].corpo).toMatchObject({
+      mode: "YOUTUBE_LINK",
+      youtubeVideo: "https://youtu.be/dQw4w9WgXcQ",
+      consentAccepted: true,
+    });
+  });
+
   it("para no primeiro sentido que falhar e informa qual foi", async () => {
     requisitarAutenticado
       .mockResolvedValueOnce({ senseId: "1" })

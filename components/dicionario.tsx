@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { filtrarDicionario, letrasDe, type Palavra } from "@/lib/palavras";
+import { filtrarSentidos, letrasDe, type Palavra } from "@/lib/palavras";
 import { CampoBusca } from "./campo-busca";
-import { CartaoResultado, NenhumaPalavra } from "./cartao-resultado";
+import { CartaoSentido, NenhumaPalavra } from "./cartao-resultado";
 import {
   classeCabecalhoResultados,
   classeFaixaBusca,
@@ -17,7 +17,7 @@ const classeLetra =
 
 export function Dicionario({ palavras }: { palavras: Palavra[] }) {
   const [filtro, setFiltro] = useState("");
-  const visiveis = filtrarDicionario(palavras, filtro);
+  const visiveis = filtrarSentidos(palavras, filtro);
   const letras = letrasDe(palavras);
 
   return (
@@ -27,7 +27,7 @@ export function Dicionario({ palavras }: { palavras: Palavra[] }) {
           <Eyebrow claro>Dicionário completo</Eyebrow>
           <h1 className={classeTituloFaixa}>Todas as palavras</h1>
           <p className="m-0 text-[#dbeaff]">
-            Explore os termos cadastrados em ordem alfabética.
+            Explore os significados cadastrados, em ordem alfabética.
           </p>
         </div>
         <CampoBusca
@@ -46,11 +46,11 @@ export function Dicionario({ palavras }: { palavras: Palavra[] }) {
             <h2 className="mt-1 mb-0">
               {visiveis.length}
               {visiveis.length === 1
-                ? " palavra cadastrada"
-                : " palavras cadastradas"}
+                ? " significado cadastrado"
+                : " significados cadastrados"}
             </h2>
             <p className="mt-[6px] mb-0 text-muted">
-              Cada cartão mostra a quantidade de sentidos disponíveis.
+              Cada cartão mostra um significado da palavra.
             </p>
           </div>
           <div
@@ -81,11 +81,12 @@ export function Dicionario({ palavras }: { palavras: Palavra[] }) {
 
         {visiveis.length > 0 ? (
           <div className="grid grid-cols-3 gap-[18px] tablet:grid-cols-2 phone:grid-cols-1">
-            {visiveis.map((palavra) => (
-              <CartaoResultado
-                key={palavra.slug}
+            {visiveis.map(({ palavra, sentido }) => (
+              <CartaoSentido
+                key={`${palavra.slug}/${sentido.id}`}
                 palavra={palavra}
-                href={`/palavras/${palavra.slug}`}
+                sentido={sentido}
+                href={`/palavras/${palavra.slug}?sentido=${encodeURIComponent(sentido.id)}`}
               />
             ))}
           </div>

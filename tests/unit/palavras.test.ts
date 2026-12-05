@@ -5,6 +5,7 @@ import {
   categoriasDe,
   contarSentidos,
   filtrarDicionario,
+  filtrarSentidos,
   letrasDe,
   normalizar,
   ordenarAZ,
@@ -129,5 +130,29 @@ describe("filtros do dicionário", () => {
 
   it("sem filtro devolve tudo ordenado", () => {
     expect(filtrarDicionario(lista, "  ")).toHaveLength(4);
+  });
+});
+
+describe("filtrarSentidos", () => {
+  const lista = [
+    paraPalavra(
+      palavra("Banco", [
+        sentido({ senseId: "b1", title: "Assento" }),
+        sentido({ senseId: "b2", title: "Instituição financeira", imageUrl: "/img/b2.png" }),
+      ]),
+    ),
+    paraPalavra(palavra("Abacaxi", [sentido({ senseId: "a1", title: "Fruta" })])),
+  ];
+  const ids = (filtro: string) => filtrarSentidos(lista, filtro).map((x) => x.sentido.id);
+
+  it("lista um item por sentido, com as palavras de A a Z", () => {
+    expect(ids("")).toEqual(["a1", "b1", "b2"]);
+    expect(filtrarSentidos(lista, "")[2].sentido.imagem).toBe("/img/b2.png");
+  });
+
+  it("letra filtra pela inicial da palavra; texto, pela palavra ou pelo sentido", () => {
+    expect(ids("b")).toEqual(["b1", "b2"]);
+    expect(ids("fruta")).toEqual(["a1"]);
+    expect(ids("banc")).toEqual(["b1", "b2"]);
   });
 });

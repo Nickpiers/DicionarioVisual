@@ -43,6 +43,28 @@ test("envia sem classe gramatical, que é opcional", async ({ page }) => {
   expect(api.contribuicoes[0]).toMatchObject({ grammaticalClass: null });
 });
 
+test("envia com link de vídeo do YouTube", async ({ page }) => {
+  const api = await usarApiFalsa(page, { logado: true });
+  await page.goto("/contribuir");
+
+  await page.getByLabel("Termo ou palavra *").fill("Escola");
+  await page.getByLabel("Nome do sentido *").fill("Lugar de estudo");
+  await page.getByLabel("Definição em português *").fill("Lugar onde as pessoas aprendem.");
+  await page.getByRole("radio", { name: /Link do YouTube/ }).check();
+  await page.getByLabel("Link do vídeo no YouTube *").fill("youtube.com/watch?v=dQw4w9WgXcQ");
+  await expect(page.getByTitle("Sinal em Libras: prévia do link")).toBeAttached();
+  await page.getByLabel(/Autorizo o uso da minha imagem/).check();
+  await page.getByLabel(/Confirmo que as informações são verdadeiras/).check();
+  await page.getByRole("button", { name: "Enviar para aprovação" }).click();
+
+  await expect(page).toHaveURL(/\/contribuir\/enviado/);
+  expect(api.contribuicoes[0]).toMatchObject({
+    mode: "YOUTUBE_LINK",
+    youtubeVideo: "youtube.com/watch?v=dQw4w9WgXcQ",
+    consentAccepted: true,
+  });
+});
+
 test("e-mail não verificado não consegue enviar", async ({ page }) => {
   await usarApiFalsa(page, {
     logado: true,

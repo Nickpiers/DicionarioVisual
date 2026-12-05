@@ -32,8 +32,10 @@ export type NovoSentido = {
   nome: string;
   definicao: string;
   exemplo: string;
-  /** Vídeo em Libras enviado pela pessoa; sem vídeo, o pedido é de gravação pela equipe. */
+  /** Vídeo em Libras enviado pela pessoa; sem vídeo nem link, o pedido é de gravação pela equipe. */
   video: File | null;
+  /** Link (ou id) de um vídeo em Libras já publicado no YouTube. */
+  linkYoutube?: string | null;
   /** Imagem de apoio (opcional); a equipe decide se a publica com o sentido. */
   imagem: File | null;
 };
@@ -92,8 +94,9 @@ export type ResultadoEnvio = {
 /**
  * A API recebe um sentido por vez, então cada sentido do formulário vira uma
  * sugestão. Sentido com vídeo: primeiro o arquivo vai para o armazenamento,
- * depois a sugestão segue com a chave dele e o aceite do termo. Sem vídeo, é
- * um pedido de gravação pela equipe. A imagem de apoio, se houver, vai ao
+ * depois a sugestão segue com a chave dele e o aceite do termo. Com link do
+ * YouTube, segue o link e o aceite. Sem nenhum dos dois, é um pedido de
+ * gravação pela equipe. A imagem de apoio, se houver, vai ao
  * armazenamento do mesmo jeito e segue como imageKey.
  */
 export async function enviarContribuicao(
@@ -124,7 +127,14 @@ export async function enviarContribuicao(
               consentAccepted: true,
               consentVersion: VERSAO_TERMO_IMAGEM,
             }
-          : { mode: "RECORDING_REQUEST" as const }),
+          : sentido.linkYoutube?.trim()
+            ? {
+                mode: "YOUTUBE_LINK" as const,
+                youtubeVideo: sentido.linkYoutube.trim(),
+                consentAccepted: true,
+                consentVersion: VERSAO_TERMO_IMAGEM,
+              }
+            : { mode: "RECORDING_REQUEST" as const }),
       };
       enviados.push(
         await requisitarAutenticado<ContribuicaoCriadaApi>(

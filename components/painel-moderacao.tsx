@@ -16,6 +16,7 @@ import {
   formatarData,
   formatarDataCurta,
 } from "@/lib/contribuicoes";
+import { capitalizar } from "@/lib/palavras";
 import {
   aprovar,
   carregarFila,
@@ -586,19 +587,28 @@ function RevisaoSentido({
     if (rascunho.exemplo.trim() !== original.exemplo) dados.example = rascunho.exemplo.trim();
     if (rascunho.classe.trim() !== original.classe) dados.grammaticalClass = rascunho.classe.trim();
     if (rascunho.observacao.trim()) dados.reviewNote = rascunho.observacao.trim();
+    // Na aprovação, campo vazio mantém o valor gravado. Para apagar a imagem, a
+    // classe ou o exemplo, o conteúdo é salvo antes e a aprovação segue na versão nova.
+    const apagaCampo =
+      (origemImagem === "nenhuma" && !!sentido.imageKey) ||
+      (!!original.classe && !rascunho.classe.trim()) ||
+      (!!original.exemplo && !rascunho.exemplo.trim());
     void decidir(
       "aprovar",
       async () => {
-        // Na aprovação, imagem ausente mantém a gravada. Para tirá-la, o
-        // conteúdo é salvo antes (sem imagem) e a aprovação segue na versão nova.
-        if (origemImagem === "nenhuma" && sentido.imageKey) {
+        if (apagaCampo) {
           const salva = await editarSentido(
             palavra.wordId,
             sentido.senseId,
-            conteudoCompleto(palavra.version, undefined),
+            conteudoCompleto(palavra.version, await chaveDaImagem()),
           );
-          dados.version = salva.version;
-        } else if (origemImagem !== "atual") {
+          return aprovar(palavra.wordId, sentido.senseId, {
+            version: salva.version,
+            youtubeVideo: idVideo,
+            ...(dados.reviewNote ? { reviewNote: dados.reviewNote } : {}),
+          });
+        }
+        if (origemImagem !== "atual") {
           // A imagem nova vai primeiro ao armazenamento; a API a publica com o sentido.
           dados.imageKey = await chaveDaImagem();
         }
@@ -690,7 +700,9 @@ function RevisaoSentido({
               {contribuicao.type === "NEW_WORD" ? "Nova palavra" : "Novo sentido"} •{" "}
               {contribuicao.mode === "RECORDING_REQUEST"
                 ? "Pediu gravação à equipe"
-                : "Enviou vídeo"}
+                : contribuicao.mode === "YOUTUBE_LINK"
+                  ? "Indicou vídeo do YouTube"
+                  : "Enviou vídeo"}
               {contribuicao.imageKey && " • Enviou imagem"}
             </span>
             {contribuicao.mode === "VIDEO_UPLOAD" && (
@@ -789,18 +801,22 @@ function RevisaoSentido({
           </label>
           <label className={classeCampo}>
             <span className={classeRotuloCampo}>Classe gramatical</span>
-            <input
+            <select
               className={classeControle}
               value={rascunho.classe}
-              maxLength={30}
-              list="classes-gramaticais"
               onChange={(e) => mudar("classe", e.target.value)}
-            />
-            <datalist id="classes-gramaticais">
+            >
+              <option value="">Não informada</option>
+              {/* Valor antigo fora da lista (a API aceita texto livre): continua escolhível. */}
+              {rascunho.classe && !classesGramaticais.includes(rascunho.classe) && (
+                <option value={rascunho.classe}>{capitalizar(rascunho.classe)}</option>
+              )}
               {classesGramaticais.map((c) => (
-                <option key={c} value={c} />
+                <option key={c} value={c}>
+                  {capitalizar(c)}
+                </option>
               ))}
-            </datalist>
+            </select>
           </label>
         </div>
         <label className={classeCampo}>

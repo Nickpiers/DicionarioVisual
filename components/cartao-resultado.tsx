@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { contarSentidos, type Palavra } from "@/lib/palavras";
+import { contarSentidos, type Palavra, type Sentido } from "@/lib/palavras";
 import { Icone } from "./icone";
 import {
   classeBotao,
@@ -30,6 +30,44 @@ export function CartaoResultado({
         <Link href={href} className={`${classeLinkTexto} mt-auto self-start`}>
           Ver significados <Icone nome="arrow" tamanho={17} />
         </Link>
+      </div>
+    </article>
+  );
+}
+
+/** Cartão de um significado no dicionário: imagem (se houver), palavra e sentido. */
+export function CartaoSentido({
+  palavra,
+  sentido,
+  href,
+}: {
+  palavra: Palavra;
+  sentido: Sentido;
+  href: string;
+}) {
+  return (
+    <article className="flex flex-col overflow-hidden rounded-[14px] border border-line bg-white shadow-card">
+      {sentido.imagem && (
+        // Imagem do próprio sentido; o texto ao lado já descreve, então é decorativa.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={sentido.imagem}
+          alt=""
+          loading="lazy"
+          className="h-[170px] w-full bg-blue-soft object-cover"
+        />
+      )}
+      <div className="flex flex-1 gap-4 p-[22px] phone:p-4">
+        {!sentido.imagem && <IconeSinal tamanho={25} />}
+        <div className="flex flex-1 flex-col">
+          <h3 className="my-[6px] text-navy">{palavra.titulo}</h3>
+          <strong className="block text-[1.05rem] text-ink">{sentido.curto}</strong>
+          {sentido.categoria && <Eyebrow className="mt-1">{sentido.categoria}</Eyebrow>}
+          <p className="line-clamp-3 text-muted">{sentido.definicao}</p>
+          <Link href={href} className={`${classeLinkTexto} mt-auto self-start`}>
+            Ver significado <Icone nome="arrow" tamanho={17} />
+          </Link>
+        </div>
       </div>
     </article>
   );

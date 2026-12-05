@@ -132,6 +132,30 @@ export function filtrarDicionario(lista: Palavra[], filtro: string) {
   return ordenada.filter((p) => normalizar(p.titulo).includes(alvo));
 }
 
+/** Um sentido com a palavra a que pertence, para listar significados. */
+export type SentidoDaPalavra = { palavra: Palavra; sentido: Sentido };
+
+/**
+ * Significados do dicionário, de A a Z pela palavra (na ordem dos sentidos
+ * dentro dela). Uma letra filtra pela inicial da palavra; texto, pela palavra
+ * ou pelo nome do sentido.
+ */
+export function filtrarSentidos(lista: Palavra[], filtro: string): SentidoDaPalavra[] {
+  const alvo = normalizar(filtro);
+  const todos = ordenarAZ(lista).flatMap((palavra) =>
+    palavra.sentidos.map((sentido) => ({ palavra, sentido })),
+  );
+  if (!alvo) return todos;
+  if (alvo.length === 1) {
+    return todos.filter(({ palavra }) => normalizar(palavra.titulo).startsWith(alvo));
+  }
+  return todos.filter(
+    ({ palavra, sentido }) =>
+      normalizar(palavra.titulo).includes(alvo) ||
+      normalizar(sentido.curto).includes(alvo),
+  );
+}
+
 /* Imagens locais ------------------------------------------------------ */
 
 export const IMAGEM_APOIO_PADRAO = {

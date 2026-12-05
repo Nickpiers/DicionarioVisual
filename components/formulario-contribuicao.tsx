@@ -6,10 +6,12 @@ import { useState, type FormEvent } from "react";
 import { classesGramaticais, enviarContribuicao } from "@/lib/contribuicoes";
 import { capitalizar } from "@/lib/palavras";
 import { useSessao } from "@/lib/sessao";
+import { idDoYoutube } from "@/lib/video";
 import { AvisoVerificacao } from "./aviso-verificacao";
 import { Alerta, Campo, CampoSelecao, ZonaUpload } from "./campos";
 import { Icone } from "./icone";
 import { Botao, classeLinkTexto, classeSecao, Eyebrow } from "./ui";
+import { VideoSinal } from "./video-sinal";
 
 type TipoContribuicao = "palavra" | "sentido";
 
@@ -20,11 +22,13 @@ type EstadoSentido = {
   id: number;
   /**
    * "upload": a pessoa envia o vídeo (direto ao armazenamento, com o aceite do
-   * termo de imagem). "comissao": pede que a equipe grave o sinal. A imagem
-   * de apoio é opcional nos dois casos.
+   * termo de imagem). "youtube": indica um vídeo já publicado no YouTube.
+   * "comissao": pede que a equipe grave o sinal. A imagem de apoio é opcional
+   * em todos os casos.
    */
-  video: "upload" | "comissao";
+  video: "upload" | "youtube" | "comissao";
   arquivoVideo: File | null;
+  linkYoutube: string;
   arquivoImagem: File | null;
 };
 
@@ -55,6 +59,7 @@ const novoSentido = (): EstadoSentido => ({
   id: proximoId++,
   video: "comissao",
   arquivoVideo: null,
+  linkYoutube: "",
   arquivoImagem: null,
 });
 
@@ -124,6 +129,12 @@ export function FormularioContribuicao({
       );
       return;
     }
+    if (sentidos.some((s) => s.video === "youtube" && !idDoYoutube(s.linkYoutube))) {
+      setErro(
+        "Confira o link do YouTube de cada sentido marcado como “Link do YouTube”. Use um link do YouTube ou o id de 11 caracteres.",
+      );
+      return;
+    }
     setEnviando(true);
     setErro(null);
     const { enviados, falha } = await enviarContribuicao(
@@ -136,6 +147,7 @@ export function FormularioContribuicao({
           definicao: texto(`definicao-${s.id}`),
           exemplo: texto(`exemplo-${s.id}`),
           video: s.video === "upload" ? s.arquivoVideo : null,
+          linkYoutube: s.video === "youtube" ? s.linkYoutube : null,
           imagem: s.arquivoImagem,
         })),
       },
@@ -381,7 +393,7 @@ export function FormularioContribuicao({
                 name={`fonte-${sentido.id}`}
                 placeholder="Ex.: INES, material didático ou autoria própria"
               />
-              <fieldset className="mx-0 mt-[18px] mb-0 grid grid-cols-2 gap-[10px] border-0 p-0 phone:grid-cols-1">
+              <fieldset className="mx-0 mt-[18px] mb-0 grid grid-cols-3 gap-[10px] border-0 p-0 tablet:grid-cols-1">
                 <legend className="mb-2 font-extrabold">
                   Como o vídeo em Libras será produzido? *
                 </legend>
@@ -400,6 +412,24 @@ export function FormularioContribuicao({
                     <strong className="block">Vou enviar o vídeo</strong>
                     <small className="block text-[.75rem] leading-[1.35] text-muted">
                       Envie uma gravação com sinalização humana.
+                    </small>
+                  </span>
+                </label>
+                <label className={classeOpcao(sentido.video === "youtube")}>
+                  <input
+                    type="radio"
+                    name={`video-option-${sentido.id}`}
+                    checked={sentido.video === "youtube"}
+                    onChange={() =>
+                      atualizarSentido(sentido.id, { video: "youtube" })
+                    }
+                    className="size-5 flex-none accent-blue"
+                  />
+                  <Icone nome="play" />
+                  <span>
+                    <strong className="block">Link do YouTube</strong>
+                    <small className="block text-[.75rem] leading-[1.35] text-muted">
+                      Indique um vídeo em Libras já publicado.
                     </small>
                   </span>
                 </label>
@@ -430,6 +460,30 @@ export function FormularioContribuicao({
                       atualizarSentido(sentido.id, { arquivoVideo: arquivo })
                     }
                   />
+                ) : sentido.video === "youtube" ? (
+                  <div className="flex min-h-[170px] flex-col gap-2">
+                    <Campo
+                      rotulo="Link do vídeo no YouTube *"
+                      name={`youtube-${sentido.id}`}
+                      inputMode="url"
+                      placeholder="https://youtu.be/..."
+                      required
+                      value={sentido.linkYoutube}
+                      onChange={(e) =>
+                        atualizarSentido(sentido.id, {
+                          linkYoutube: e.target.value,
+                        })
+                      }
+                    />
+                    {sentido.linkYoutube.trim() &&
+                      (idDoYoutube(sentido.linkYoutube) ? (
+                        <VideoSinal video={sentido.linkYoutube} titulo="prévia do link" />
+                      ) : (
+                        <p className="m-0 text-[.8rem] font-extrabold text-red">
+                          Link não reconhecido. Use um link do YouTube.
+                        </p>
+                      ))}
+                  </div>
                 ) : (
                   <div className="flex min-h-[170px] flex-col items-center justify-center rounded-[12px] border border-[#8ac9a9] bg-[#e8f8ef] p-[18px] text-center text-[#075d39]">
                     <Icone nome="check" tamanho={26} />
@@ -452,7 +506,7 @@ export function FormularioContribuicao({
                   o sentido: ela só é publicada se for aprovada.
                 </Alerta>
               )}
-              {sentido.video === "upload" && (
+              {sentido.video !== "comissao" && (
                 <label className="mt-[22px] flex items-start gap-[10px] rounded-[9px] bg-orange-soft p-3 text-[.88rem]">
                   <input
                     type="checkbox"

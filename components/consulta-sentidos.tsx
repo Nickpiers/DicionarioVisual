@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { registrarRecente } from "@/lib/armazenamento";
 import {
@@ -23,7 +24,11 @@ const classeSeta =
 
 /** Navegação entre sentidos e cartão do sentido ativo. */
 export function ConsultaSentidos({ palavra }: { palavra: Palavra }) {
-  const [ativo, setAtivo] = useState(0);
+  // ?sentido=<id> (vindo da lista de significados) abre direto naquele sentido.
+  const idInicial = useSearchParams().get("sentido");
+  const [ativo, setAtivo] = useState(() =>
+    Math.max(0, palavra.sentidos.findIndex((s) => s.id === idInicial)),
+  );
   const sentido = palavra.sentidos[ativo];
   const total = palavra.sentidos.length;
   const imagem = sentido.imagem

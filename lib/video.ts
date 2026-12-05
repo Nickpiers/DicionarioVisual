@@ -10,9 +10,11 @@ export function idDoYoutube(link: string | null | undefined): string | null {
   if (!link) return null;
   if (ID_YOUTUBE.test(link.trim())) return link.trim();
 
+  // Link colado sem "https://" (ex.: youtu.be/ID) também vale, como na API.
+  const texto = link.trim();
   let url: URL;
   try {
-    url = new URL(link.trim());
+    url = new URL(/^https?:\/\//i.test(texto) ? texto : `https://${texto}`);
   } catch {
     return null;
   }
@@ -24,7 +26,7 @@ export function idDoYoutube(link: string | null | undefined): string | null {
     id = url.pathname.split("/")[1] ?? null;
   } else if (host === "youtube.com" || host === "youtube-nocookie.com") {
     const [, tipo, valor] = url.pathname.split("/");
-    id = tipo === "watch" ? url.searchParams.get("v") : tipo === "embed" || tipo === "shorts" ? valor : null;
+    id = tipo === "watch" ? url.searchParams.get("v") : tipo === "embed" || tipo === "shorts" || tipo === "live" ? valor : null;
   }
 
   return id && ID_YOUTUBE.test(id) ? id : null;

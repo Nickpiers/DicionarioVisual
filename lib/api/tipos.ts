@@ -73,7 +73,7 @@ export type CadastroApi = {
 /* Contribuições ------------------------------------------------------- */
 
 export type TipoContribuicao = "NEW_WORD" | "NEW_SENSE";
-export type ModoContribuicao = "RECORDING_REQUEST" | "VIDEO_UPLOAD";
+export type ModoContribuicao = "RECORDING_REQUEST" | "VIDEO_UPLOAD" | "YOUTUBE_LINK";
 export type SituacaoSentido =
   | "PENDING"
   | "IN_RECORDING"
@@ -89,7 +89,9 @@ export type ContribuicaoApi = {
   mode: ModoContribuicao;
   /** Com mode VIDEO_UPLOAD: a chave devolvida por POST /api/contributions/uploads. */
   videoKey?: string | null;
-  /** Com mode VIDEO_UPLOAD: aceite do termo de autorização de uso de imagem. */
+  /** Com mode YOUTUBE_LINK: endereço do vídeo no YouTube (ou o id de 11 caracteres). */
+  youtubeVideo?: string | null;
+  /** Com mode VIDEO_UPLOAD ou YOUTUBE_LINK: aceite do termo de autorização de uso de imagem. */
   consentAccepted?: boolean;
   consentVersion?: string | null;
   /** Imagem de apoio (opcional): chave devolvida por POST /api/contributions/uploads com kind IMAGE. */
