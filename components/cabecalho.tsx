@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { definirAltoContraste, useAltoContraste } from "@/lib/armazenamento";
-import { ehModerador, sair, useSessao } from "@/lib/sessao";
+import { ehMaster, ehModerador, sair, useSessao } from "@/lib/sessao";
 import { Icone } from "./icone";
 import { Marca } from "./marca";
 import { ativoNoTopo, itensNavegacao } from "./navegacao";
@@ -173,10 +173,12 @@ export function CabecalhoBase({ rota }: { rota: string }) {
                       <Icone nome="shield" />
                       Moderação
                     </Link>
-                    <Link role="menuitem" href="/moderacao/usuarios" className={classeItemConta}>
-                      <Icone nome="user" />
-                      Gestão de usuários
-                    </Link>
+                    {ehMaster(usuario) && (
+                      <Link role="menuitem" href="/moderacao/usuarios" className={classeItemConta}>
+                        <Icone nome="user" />
+                        Gestão de usuários
+                      </Link>
+                    )}
                   </>
                 )}
                 <button

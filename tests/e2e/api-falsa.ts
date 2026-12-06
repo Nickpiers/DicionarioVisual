@@ -75,6 +75,15 @@ export const MODERADOR: Usuario = {
   emailVerified: true,
 };
 
+/** Administrador comum: modera, mas não gerencia usuários. */
+export const ADMINISTRADOR: Usuario = {
+  userId: "u-3",
+  name: "Carla Dias",
+  email: "carla@exemplo.com",
+  role: "ADMIN",
+  emailVerified: true,
+};
+
 export const SENHA_CORRETA = "senha-correta";
 
 const MINHAS_CONTRIBUICOES: MinhaContribuicaoApi[] = [

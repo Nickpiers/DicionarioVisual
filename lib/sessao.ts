@@ -23,7 +23,7 @@ export type EstadoSessao =
   | { status: "autenticado"; usuario: Usuario };
 
 /** Papel exigido pelas áreas protegidas do front. */
-export type Papel = "user" | "admin";
+export type Papel = "user" | "admin" | "master";
 
 const CARREGANDO: EstadoSessao = { status: "carregando" };
 const ANONIMO: EstadoSessao = { status: "anonimo" };
@@ -120,8 +120,14 @@ export function ehModerador(usuario: Usuario | undefined) {
   return usuario?.role === "ADMIN" || usuario?.role === "MASTER";
 }
 
+/** Só o MASTER gerencia usuários. */
+export function ehMaster(usuario: Usuario | undefined) {
+  return usuario?.role === "MASTER";
+}
+
 export function temPapel(sessao: EstadoSessao, papel: Papel) {
   if (sessao.status !== "autenticado") return false;
+  if (papel === "master") return ehMaster(sessao.usuario);
   return papel === "admin" ? ehModerador(sessao.usuario) : true;
 }
 

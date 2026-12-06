@@ -48,8 +48,7 @@ async function carregarEstado(perfil: Perfil): Promise<Estado> {
 export function GestaoUsuarios() {
   const sessao = useSessao();
   const logado = sessao.status === "autenticado" ? sessao.usuario : undefined;
-  const master = logado?.role === "MASTER";
-  const perfis: Perfil[] = master ? ["USER", "ADMIN", "MASTER"] : ["USER"];
+  const perfis: Perfil[] = ["USER", "ADMIN", "MASTER"];
 
   const [perfil, setPerfil] = useState<Perfil>("USER");
   const [estado, setEstado] = useState<Estado>({ tipo: "carregando" });
@@ -176,26 +175,22 @@ export function GestaoUsuarios() {
             <Eyebrow>Administração</Eyebrow>
             <h1 className="my-[5px] text-navy">Gestão de usuários</h1>
             <p className="m-0 text-muted">
-              {master
-                ? "Bloqueie contas, mude perfis e cadastre pessoas da administração."
-                : "Bloqueie ou desbloqueie contas da comunidade."}
+              Bloqueie contas, mude perfis e cadastre pessoas da administração.
             </p>
           </div>
-          {master && (
-            <Botao
-              icone={criando ? "x" : "plus"}
-              variante={criando ? "secondary" : "primary"}
-              className="phone:w-full"
-              aria-expanded={criando}
-              aria-controls="novo-admin"
-              onClick={() => setCriando((c) => !c)}
-            >
-              {criando ? "Cancelar" : "Novo administrador"}
-            </Botao>
-          )}
+          <Botao
+            icone={criando ? "x" : "plus"}
+            variante={criando ? "secondary" : "primary"}
+            className="phone:w-full"
+            aria-expanded={criando}
+            aria-controls="novo-admin"
+            onClick={() => setCriando((c) => !c)}
+          >
+            {criando ? "Cancelar" : "Novo administrador"}
+          </Botao>
         </div>
 
-        {master && criando && (
+        {criando && (
           <form
             id="novo-admin"
             onSubmit={criar}

@@ -46,11 +46,11 @@ export function AreaProtegida({
     );
   }
 
-  if (!temPapel(sessao, papel)) return <SemPermissao />;
+  if (!temPapel(sessao, papel)) return <SemPermissao papel={papel} />;
   return children;
 }
 
-function SemPermissao() {
+function SemPermissao({ papel }: { papel: Papel }) {
   const router = useRouter();
   const rota = usePathname();
   return (
@@ -70,8 +70,9 @@ function SemPermissao() {
           Sua conta não tem acesso a esta área.
         </h1>
         <p className="text-muted">
-          A moderação é feita por pessoas da administração. Se você deveria ter
-          acesso, entre com a conta fornecida pela equipe.
+          {papel === "master"
+            ? "A gestão de usuários é feita só pela conta Master. Se você deveria ter acesso, entre com essa conta."
+            : "A moderação é feita por pessoas da administração. Se você deveria ter acesso, entre com a conta fornecida pela equipe."}
         </p>
         <div className="mt-6 grid grid-cols-2 gap-3 phone:grid-cols-1">
           <Link href="/" className={classeBotao("secondary")}>

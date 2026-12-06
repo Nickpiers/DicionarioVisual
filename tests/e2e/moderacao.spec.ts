@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { MODERADOR, usarApiFalsa } from "./api-falsa";
+import { ADMINISTRADOR, MODERADOR, usarApiFalsa } from "./api-falsa";
 
 test("uma aba para cada situação das sugestões", async ({ page }) => {
   await usarApiFalsa(page, { logado: true, usuario: MODERADOR });
@@ -18,13 +18,13 @@ test("uma aba para cada situação das sugestões", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: /Escola.*Lugar de estudo/ }),
   ).toContainText("Enviado por Ana Souza");
-  await expect(page.getByRole("heading", { name: "ESCOLA" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^ESCOLA - / })).toBeVisible();
 
   await gravacao.click();
   await expect(
     page.getByText("Nenhuma sugestão aguardando a gravação do vídeo."),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "ESCOLA" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /^ESCOLA - / })).toHaveCount(0);
 
   await aprovados.click();
   await expect(aprovados).toHaveAttribute("aria-selected", "true");
@@ -36,24 +36,24 @@ test("uma aba para cada situação das sugestões", async ({ page }) => {
     page.getByRole("button", { name: /Banco.*Instituição financeira/ }),
   ).toContainText("Sem pedido de cadastro • Fonte: INES");
   // Abre a palavra já no sentido escolhido, só para leitura.
-  await expect(page.getByRole("heading", { name: "FLECHA" })).toBeVisible();
-  await expect(
-    page.getByRole("tab", { name: /Objeto lançado pelo arco/ }),
-  ).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "FLECHA - Objeto lançado pelo arco" })).toBeVisible();
+  await expect(page.getByLabel("Nome do sentido *")).toHaveValue("Objeto lançado pelo arco");
+  // A lista de sentidos da palavra fica só na lista lateral, não no painel.
+  await expect(page.getByRole("tablist", { name: "Sentidos da palavra" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Aprovar e publicar" })).toHaveCount(0);
 
   await rejeitados.click();
   await expect(page.getByText("Nenhuma sugestão rejeitada.")).toBeVisible();
 
   await pendentes.click();
-  await expect(page.getByRole("heading", { name: "ESCOLA" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^ESCOLA - / })).toBeVisible();
 });
 
 test("edita um sentido já publicado", async ({ page }) => {
   const api = await usarApiFalsa(page, { logado: true, usuario: MODERADOR });
   await page.goto("/moderacao");
   await page.getByRole("tab", { name: /Publicadas/ }).click();
-  await expect(page.getByRole("heading", { name: "FLECHA" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^FLECHA - / })).toBeVisible();
 
   const definicao = page.getByLabel("Definição em português *");
   await expect(definicao).toBeDisabled();
@@ -110,4 +110,28 @@ test("busca entre os sentidos publicados", async ({ page }) => {
   // A busca só existe na aba Publicadas.
   await page.getByRole("tab", { name: /Pendentes/ }).click();
   await expect(busca).toHaveCount(0);
+});
+
+test("só a conta Master vê e abre a gestão de usuários", async ({ page }) => {
+  await usarApiFalsa(page, { logado: true, usuario: ADMINISTRADOR });
+  await page.goto("/moderacao");
+  await expect(page.getByRole("tab", { name: /Pendentes/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Gestão de usuários" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Conta de Carla Dias" }).click();
+  await expect(page.getByRole("menuitem", { name: "Moderação" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Gestão de usuários" })).toHaveCount(0);
+
+  await page.goto("/moderacao/usuarios");
+  await expect(
+    page.getByRole("heading", { name: "Sua conta não tem acesso a esta área." }),
+  ).toBeVisible();
+  await expect(page.getByText(/feita só pela conta Master/)).toBeVisible();
+});
+
+test("a conta Master vê a gestão de usuários", async ({ page }) => {
+  await usarApiFalsa(page, { logado: true, usuario: MODERADOR });
+  await page.goto("/moderacao");
+  await page.getByRole("link", { name: "Gestão de usuários" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Gestão de usuários" })).toBeVisible();
 });

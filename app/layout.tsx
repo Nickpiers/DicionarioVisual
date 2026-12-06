@@ -53,7 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body>
-        <div className="min-h-dvh bg-canvas">
+        <div className="flex min-h-dvh flex-col bg-canvas">
           <Cabecalho />
           {children}
           <Rodape />

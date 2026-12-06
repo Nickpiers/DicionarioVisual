@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function GestaoUsuariosPage() {
   return (
     <Suspense fallback={null}>
-      <AreaProtegida papel="admin">
+      <AreaProtegida papel="master">
         <GestaoUsuarios />
       </AreaProtegida>
     </Suspense>

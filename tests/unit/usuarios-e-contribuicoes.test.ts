@@ -19,13 +19,10 @@ const conta = (role: Perfil): AdminUserApi => ({
 });
 
 describe("permissoes", () => {
-  it("ADMIN só bloqueia contas USER", () => {
-    expect(permissoes("ADMIN", conta("USER"), false)).toEqual({
-      bloquear: true,
-      mudarPerfil: false,
-      remover: false,
-    });
-    expect(permissoes("ADMIN", conta("ADMIN"), false).bloquear).toBe(false);
+  it("ADMIN não altera nenhuma conta", () => {
+    const nada = { bloquear: false, mudarPerfil: false, remover: false };
+    expect(permissoes("ADMIN", conta("USER"), false)).toEqual(nada);
+    expect(permissoes("ADMIN", conta("ADMIN"), false)).toEqual(nada);
   });
 
   it("MASTER muda perfis e remove administradores", () => {

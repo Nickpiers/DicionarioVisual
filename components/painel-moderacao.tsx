@@ -19,6 +19,7 @@ import {
   iniciais,
 } from "@/lib/contribuicoes";
 import { capitalizar } from "@/lib/palavras";
+import { ehMaster, useSessao } from "@/lib/sessao";
 import {
   aprovar,
   carregarPalavraAdmin,
@@ -38,7 +39,6 @@ import {
   ZonaUpload,
 } from "./campos";
 import { Icone } from "./icone";
-import { EtiquetaSituacao } from "./minhas-contribuicoes";
 import { Botao, classeBotao, classeRotuloMidia, classeSecao, Eyebrow } from "./ui";
 import { VideoSinal } from "./video-sinal";
 
@@ -122,6 +122,8 @@ const listaVazia = (): EstadoLista => ({
 type Selecao = { wordId: string; senseId: string };
 
 export function PainelModeracao() {
+  const sessao = useSessao();
+  const master = ehMaster(sessao.status === "autenticado" ? sessao.usuario : undefined);
   const [aba, setAba] = useState<Aba>("PENDING");
   const abaAtual = useRef<Aba>("PENDING");
   const [resumo, setResumo] = useState<ResumoModeracaoApi | null>(null);
@@ -226,13 +228,15 @@ export function PainelModeracao() {
             <p className="m-0 text-muted">
               Analise cada envio com atenção antes de publicar no dicionário.
             </p>
-            <Link
-              href="/moderacao/usuarios"
-              className={`${classeBotao("secondary", true)} mt-4`}
-            >
-              <Icone nome="user" />
-              <span>Gestão de usuários</span>
-            </Link>
+            {master && (
+              <Link
+                href="/moderacao/usuarios"
+                className={`${classeBotao("secondary", true)} mt-4`}
+              >
+                <Icone nome="user" />
+                <span>Gestão de usuários</span>
+              </Link>
+            )}
           </div>
           <div
             className="flex h-[82px] w-[92px] flex-none flex-col items-center justify-center rounded-[14px] bg-orange-strong text-white phone:h-[58px] phone:w-full phone:flex-row phone:gap-2"
@@ -382,16 +386,6 @@ export function PainelModeracao() {
                 </Botao>
               </div>
             )}
-            <aside className="m-5 flex gap-3 rounded-[10px] bg-blue-soft p-[17px]">
-              <Icone nome="shield" />
-              <div>
-                <strong>Uma revisão, três cuidados</strong>
-                <p className="mt-[2px] mb-0 text-[.85rem] text-muted">
-                  Confira o sinal, a clareza do texto e se a imagem ajuda a
-                  entender.
-                </p>
-              </div>
-            </aside>
           </section>
 
           {selecao && (
@@ -470,9 +464,6 @@ function PainelRevisao({
     setEstado({ tipo: "pronto", palavra });
     aoAtualizar(palavra);
     setAviso({ tipo: "sucesso", texto });
-    // Segue para o próximo sentido em aberto, se houver.
-    const proximo = palavra.senses.find(emAberto);
-    if (proximo) setSentidoId(proximo.senseId);
   };
 
   /** Alterações salvas sem decisão: continua no mesmo sentido. */
@@ -535,6 +526,7 @@ function PainelRevisao({
           <Eyebrow>Revisar submissão</Eyebrow>
           <h2 id="revisao-titulo" className="my-[3px] break-words text-navy">
             {palavra.term.toLocaleUpperCase("pt-BR")}
+            {sentido && ` - ${sentido.title}`}
           </h2>
           <p className="m-0 text-[.85rem] text-muted">
             {palavra.publishedCount}{" "}
@@ -558,37 +550,6 @@ function PainelRevisao({
           {aviso.texto}
         </Alerta>
       )}
-
-      <div className="mb-5" role="tablist" aria-label="Sentidos da palavra">
-        <span className={classeRotuloCampo}>Sentidos</span>
-        <div className="grid grid-cols-1 gap-2">
-          {palavra.senses.map((s, indice) => (
-            <button
-              key={s.senseId}
-              type="button"
-              role="tab"
-              aria-selected={s.senseId === sentidoId}
-              onClick={() => {
-                setSentidoId(s.senseId);
-                setAviso(null);
-              }}
-              className={`flex min-h-12 min-w-0 items-center justify-between gap-3 rounded-[10px] border-2 px-3 py-2 text-left ${
-                s.senseId === sentidoId
-                  ? "border-blue bg-blue-soft"
-                  : "border-line bg-white hover:border-blue"
-              }`}
-            >
-              <span className="min-w-0">
-                <small className="block text-[.72rem] font-extrabold text-orange-strong uppercase">
-                  Sentido {indice + 1}
-                </small>
-                <strong className="block truncate text-navy">{s.title}</strong>
-              </span>
-              <EtiquetaSituacao situacao={s.status} />
-            </button>
-          ))}
-        </div>
-      </div>
 
       {sentido && (
         <RevisaoSentido
@@ -1177,7 +1138,7 @@ function RevisaoSentido({
             onClick={salvarAlteracoes}
           >
             {ocupado !== "salvar"
-              ? "Salvar alterações sem decidir"
+              ? "Salvar alterações"
               : progressoImagem !== null
                 ? `Enviando imagem… ${Math.round(progressoImagem * 100)}%`
                 : "Salvando…"}

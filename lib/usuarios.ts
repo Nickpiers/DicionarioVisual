@@ -2,9 +2,8 @@
 
 /**
  * Gestão de usuários (rotas /api/admin/users e /api/admin/admins).
- * ADMIN lista e bloqueia contas USER. MASTER também lista ADMIN e MASTER,
- * muda perfis entre USER e ADMIN, e cria ou remove administradores.
- * Ninguém altera o MASTER.
+ * Só o MASTER tem acesso: lista USER, ADMIN e MASTER, bloqueia, muda perfis
+ * entre USER e ADMIN, e cria ou remove administradores. Ninguém altera o MASTER.
  */
 import type {
   AdminUserApi,
@@ -52,14 +51,10 @@ export const rotuloPerfil: Record<Perfil, string> = {
 
 /** O que a pessoa logada pode fazer com a conta listada. */
 export function permissoes(logado: Perfil, alvo: AdminUserApi, proprio: boolean) {
-  const master = logado === "MASTER";
-  const podeAlterar =
-    !proprio &&
-    alvo.role !== "MASTER" &&
-    (alvo.role === "USER" || master);
+  const podeAlterar = logado === "MASTER" && !proprio && alvo.role !== "MASTER";
   return {
     bloquear: podeAlterar,
-    mudarPerfil: podeAlterar && master,
-    remover: podeAlterar && master && alvo.role === "ADMIN",
+    mudarPerfil: podeAlterar,
+    remover: podeAlterar && alvo.role === "ADMIN",
   };
 }

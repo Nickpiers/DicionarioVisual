@@ -61,4 +61,4 @@ em cache por um ano.
 | Conta | `lib/sessao.ts`, `app/entrar`, `app/cadastrar`, `app/verificar-email` |
 | Contribuições | `lib/contribuicoes.ts`, `app/contribuir`, `app/contribuir/minhas` |
 | Moderação | `lib/moderacao.ts`, `app/moderacao` |
-| Usuários | `lib/usuarios.ts`, `app/moderacao/usuarios` |
+| Usuários (só MASTER) | `lib/usuarios.ts`, `app/moderacao/usuarios` |
