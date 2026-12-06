@@ -2,25 +2,28 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ErroApi, mensagemDeErro } from "@/lib/api/erros";
 import type {
   AdminSenseApi,
   AdminWordApi,
   AprovacaoApi,
   EdicaoSentidoApi,
-  ItemFilaApi,
+  ItemSentidoModeracaoApi,
+  ResumoModeracaoApi,
 } from "@/lib/api/tipos";
 import {
   classesGramaticais,
   formatarData,
   formatarDataCurta,
+  iniciais,
 } from "@/lib/contribuicoes";
 import { capitalizar } from "@/lib/palavras";
 import {
   aprovar,
-  carregarFila,
   carregarPalavraAdmin,
+  carregarResumo,
+  carregarSentidos,
   editarSentido,
   enviarImagem,
   marcarParaGravacao,
@@ -44,62 +47,152 @@ const emAberto = (s: AdminSenseApi) =>
 
 const rotuloFonte = { INES: "INES", EQUIPE: "Equipe", COLABORADOR: "Comunidade" };
 
-/* Fila ---------------------------------------------------------------- */
+/* Abas por situação --------------------------------------------------- */
 
-type EstadoFila = {
-  itens: ItemFilaApi[];
+type Aba = "PENDING" | "IN_RECORDING" | "APPROVED" | "REJECTED";
+
+const ABAS: {
+  id: Aba;
+  rotulo: string;
+  contagem: keyof ResumoModeracaoApi;
+  ordem: string;
+  vazio: string;
+}[] = [
+  {
+    id: "PENDING",
+    rotulo: "Pendentes",
+    contagem: "pending",
+    ordem: "Mais antigas primeiro",
+    vazio: "Nenhuma sugestão aguardando análise. Bom trabalho!",
+  },
+  {
+    id: "IN_RECORDING",
+    rotulo: "Em gravação",
+    contagem: "inRecording",
+    ordem: "Mais antigas primeiro",
+    vazio: "Nenhuma sugestão aguardando a gravação do vídeo.",
+  },
+  {
+    id: "APPROVED",
+    rotulo: "Aprovados",
+    contagem: "approved",
+    ordem: "Mais recentes primeiro",
+    vazio: "Nenhuma sugestão aprovada ainda.",
+  },
+  {
+    id: "REJECTED",
+    rotulo: "Rejeitados",
+    contagem: "rejected",
+    ordem: "Mais recentes primeiro",
+    vazio: "Nenhuma sugestão rejeitada.",
+  },
+];
+
+/** Data mostrada em cada linha: a do envio (em aberto) ou a da decisão. */
+function dataDaLinha(item: ItemSentidoModeracaoApi) {
+  switch (item.status) {
+    case "APPROVED":
+      return `Aprovado em ${formatarDataCurta(item.reviewedAt)}`;
+    case "REJECTED":
+      return `Rejeitado em ${formatarDataCurta(item.reviewedAt)}`;
+    default:
+      return `Enviado em ${formatarDataCurta(item.submittedAt)}`;
+  }
+}
+
+type EstadoLista = {
+  itens: ItemSentidoModeracaoApi[];
   proximo: string | null;
   carregando: boolean;
   erro: string | null;
 };
 
-export function PainelModeracao() {
-  const [fila, setFila] = useState<EstadoFila>({
-    itens: [],
-    proximo: null,
-    carregando: true,
-    erro: null,
-  });
-  const [selecionada, setSelecionada] = useState<string | null>(null);
+const listaVazia = (): EstadoLista => ({
+  itens: [],
+  proximo: null,
+  carregando: true,
+  erro: null,
+});
 
-  const carregar = useCallback(async (cursor: string | null) => {
-    setFila((f) => ({ ...f, carregando: true, erro: null }));
+/** Palavra aberta no painel de revisão e o sentido escolhido na lista. */
+type Selecao = { wordId: string; senseId: string };
+
+export function PainelModeracao() {
+  const [aba, setAba] = useState<Aba>("PENDING");
+  const abaAtual = useRef<Aba>("PENDING");
+  const [resumo, setResumo] = useState<ResumoModeracaoApi | null>(null);
+  const [lista, setLista] = useState<EstadoLista>(listaVazia);
+  const [selecao, setSelecao] = useState<Selecao | null>(null);
+
+  const atualizarResumo = useCallback(async () => {
     try {
-      const pagina = await carregarFila(cursor);
-      setFila((f) => ({
-        itens: cursor ? [...f.itens, ...pagina.items] : pagina.items,
+      setResumo(await carregarResumo());
+    } catch {
+      // As contagens são só informativas; a lista mostra o erro, se houver.
+    }
+  }, []);
+
+  const carregar = useCallback(async (deAba: Aba, cursor: string | null) => {
+    setLista((l) => ({ ...l, carregando: true, erro: null }));
+    try {
+      const pagina = await carregarSentidos(deAba, cursor);
+      // A pessoa pode ter trocado de aba enquanto a página chegava.
+      if (abaAtual.current !== deAba) return;
+      setLista((l) => ({
+        itens: cursor ? [...l.itens, ...pagina.items] : pagina.items,
         proximo: pagina.nextCursor,
         carregando: false,
         erro: null,
       }));
       if (!cursor) {
-        setSelecionada((atual) => atual ?? pagina.items[0]?.wordId ?? null);
+        const primeiro = pagina.items[0];
+        setSelecao(
+          (atual) =>
+            atual ??
+            (primeiro ? { wordId: primeiro.wordId, senseId: primeiro.senseId } : null),
+        );
       }
     } catch (erro) {
-      setFila((f) => ({ ...f, carregando: false, erro: mensagemDeErro(erro) }));
+      if (abaAtual.current !== deAba) return;
+      setLista((l) => ({ ...l, carregando: false, erro: mensagemDeErro(erro) }));
     }
   }, []);
 
   useEffect(() => {
-    void carregar(null);
-  }, [carregar]);
+    void carregar("PENDING", null);
+    void atualizarResumo();
+  }, [carregar, atualizarResumo]);
 
-  /** Depois de uma decisão, atualiza a contagem (ou tira a palavra da fila). */
-  const aoAtualizar = useCallback((palavra: AdminWordApi) => {
-    setFila((f) => ({
-      ...f,
-      itens: f.itens
-        .map((i) =>
-          i.wordId === palavra.wordId
-            ? { ...i, pendingCount: palavra.pendingCount }
-            : i,
-        )
-        .filter((i) => i.pendingCount > 0 || i.wordId === palavra.wordId),
-    }));
-  }, []);
+  const trocarAba = (nova: Aba) => {
+    if (nova === aba) return;
+    abaAtual.current = nova;
+    setAba(nova);
+    setSelecao(null);
+    // Recarrega sempre: decisões tomadas em outra aba mudam as listas.
+    setLista(listaVazia());
+    void carregar(nova, null);
+    void atualizarResumo();
+  };
 
-  const pendentes = fila.itens.reduce((total, i) => total + i.pendingCount, 0);
-  const atual = fila.itens.find((i) => i.wordId === selecionada);
+  /**
+   * Depois de uma decisão, tira da lista os sentidos da palavra que mudaram de
+   * situação (o painel de revisão continua aberto) e atualiza as contagens.
+   */
+  const aoAtualizar = useCallback(
+    (palavra: AdminWordApi) => {
+      const situacao = new Map(palavra.senses.map((s) => [s.senseId, s.status]));
+      setLista((l) => ({
+        ...l,
+        itens: l.itens.filter(
+          (i) => i.wordId !== palavra.wordId || situacao.get(i.senseId) === i.status,
+        ),
+      }));
+      void atualizarResumo();
+    },
+    [atualizarResumo],
+  );
+
+  const definicao = ABAS.find((a) => a.id === aba)!;
 
   return (
     <main className="bg-canvas">
@@ -124,88 +217,121 @@ export function PainelModeracao() {
             aria-live="polite"
           >
             <strong className="text-[1.8rem] leading-none">
-              {pendentes}
-              {fila.proximo ? "+" : ""}
+              {resumo ? resumo.pending + resumo.inRecording : "…"}
             </strong>
             <span className="text-[.8rem]">em aberto</span>
           </div>
         </div>
 
+        <div
+          role="tablist"
+          aria-label="Situação das contribuições"
+          className="mb-6 flex gap-1 border-b border-line phone:grid phone:grid-cols-2 phone:gap-0"
+        >
+          {ABAS.map((a) => (
+            <button
+              key={a.id}
+              id={`aba-${a.id}`}
+              type="button"
+              role="tab"
+              aria-selected={aba === a.id}
+              aria-controls="lista-moderacao"
+              onClick={() => trocarAba(a.id)}
+              className={`-mb-px flex min-h-12 flex-none items-center gap-2 border-0 border-b-[3px] bg-transparent px-4 font-extrabold phone:justify-center phone:px-2 ${
+                aba === a.id
+                  ? "border-blue text-navy"
+                  : "border-transparent text-muted hover:text-navy"
+              }`}
+            >
+              {a.rotulo}
+              <span className="min-w-6 rounded-[99px] bg-blue-soft px-2 py-[2px] text-center text-[.75rem] text-navy">
+                {resumo ? resumo[a.contagem] : "…"}
+              </span>
+            </button>
+          ))}
+        </div>
+
         <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(380px,.75fr)] items-start gap-5 tablet:mx-auto tablet:max-w-[680px] tablet:grid-cols-1 tablet:gap-10">
           <section
+            id="lista-moderacao"
+            role="tabpanel"
             className="col-[2] overflow-hidden rounded-[14px] border border-line bg-white shadow-card tablet:col-[1] tablet:row-[2]"
-            aria-labelledby="fila-titulo"
+            aria-labelledby={`aba-${aba}`}
           >
             <div className="flex min-h-[68px] items-center justify-between border-b border-line px-5 py-[15px] phone:flex-col phone:items-start">
-              <h2 id="fila-titulo" className="m-0 text-[1.2rem]">
-                Fila de moderação
-              </h2>
-              <span className="text-[.8rem] text-muted">
-                Mais antigas primeiro
-              </span>
+              <h2 className="m-0 text-[1.2rem]">{definicao.rotulo}</h2>
+              <span className="text-[.8rem] text-muted">{definicao.ordem}</span>
             </div>
-            {fila.erro && (
+            {lista.erro && (
               <div className="border-b border-line px-5 pb-5">
                 <Alerta>
-                  <span className="block">{fila.erro}</span>
+                  <span className="block">{lista.erro}</span>
                   <Botao
                     variante="secondary"
                     className="mt-3"
-                    onClick={() => carregar(null)}
+                    onClick={() => carregar(aba, null)}
                   >
                     Tentar de novo
                   </Botao>
                 </Alerta>
               </div>
             )}
-            {!fila.carregando && !fila.erro && fila.itens.length === 0 && (
+            {!lista.carregando && !lista.erro && lista.itens.length === 0 && (
               <p className="m-0 border-b border-line px-5 py-6 text-muted">
-                Nenhuma contribuição aguardando revisão. Bom trabalho!
+                {definicao.vazio}
               </p>
             )}
-            {fila.itens.map((item) => (
-              <button
-                key={item.wordId}
-                type="button"
-                aria-current={selecionada === item.wordId ? "true" : undefined}
-                onClick={() => setSelecionada(item.wordId)}
-                className={`grid min-h-[84px] w-full grid-cols-[44px_1fr_auto_82px] items-center gap-[10px] border-0 border-b border-line px-[18px] py-3 text-left hover:bg-blue-soft phone:grid-cols-[44px_1fr_auto] ${
-                  selecionada === item.wordId ? "bg-blue-soft" : "bg-white"
-                }`}
-              >
-                <span className="grid size-10 place-items-center rounded-full bg-blue font-extrabold text-white">
-                  {item.term.charAt(0).toLocaleUpperCase("pt-BR")}
-                </span>
-                <span className="min-w-0">
-                  <strong className="block truncate">{item.term}</strong>
-                  <small className="block text-[.8rem] text-muted">
-                    {item.pendingCount === 0
-                      ? "Revisão concluída"
-                      : `${item.pendingCount} ${item.pendingCount === 1 ? "sentido em aberto" : "sentidos em aberto"}`}
-                  </small>
-                </span>
-                <span className="flex items-center gap-[5px] text-[.8rem] text-muted phone:col-[2]">
-                  <Icone nome="calendar" />
-                  <span className="whitespace-nowrap">
-                    {formatarDataCurta(item.lastSubmittedAt)}
+            {lista.itens.map((item) => {
+              const ativo =
+                selecao?.wordId === item.wordId && selecao.senseId === item.senseId;
+              return (
+                <button
+                  key={`${item.wordId}/${item.senseId}`}
+                  type="button"
+                  aria-current={ativo ? "true" : undefined}
+                  onClick={() =>
+                    setSelecao({ wordId: item.wordId, senseId: item.senseId })
+                  }
+                  className={`grid min-h-[84px] w-full grid-cols-[44px_1fr_auto] items-center gap-[10px] border-0 border-b border-line px-[18px] py-3 text-left hover:bg-blue-soft ${ativo ? "bg-blue-soft" : "bg-white"}`}
+                >
+                  <span
+                    className="grid size-10 place-items-center rounded-full bg-blue text-[.85rem] font-extrabold text-white"
+                    aria-hidden="true"
+                  >
+                    {iniciais(item.submitterName || item.term) || "?"}
                   </span>
-                </span>
-                <span className="flex items-center text-[.82rem] font-extrabold text-blue phone:col-[3] phone:row-[1]">
-                  Revisar <Icone nome="arrow" />
-                </span>
-              </button>
-            ))}
-            {fila.carregando && (
+                  <span className="min-w-0">
+                    <strong className="block break-words">{item.term}</strong>
+                    <span className="block text-[.85rem] break-words text-ink">
+                      {item.title}
+                    </span>
+                    <small className="block text-[.8rem] break-words text-muted">
+                      {item.submitterName
+                        ? `Enviado por ${item.submitterName}`
+                        : "Autor não identificado"}
+                    </small>
+                    <small className="mt-[2px] flex items-center gap-[5px] text-[.8rem] text-muted">
+                      <Icone nome="calendar" />
+                      <span>{dataDaLinha(item)}</span>
+                    </small>
+                  </span>
+                  <span className="flex items-center text-[.82rem] font-extrabold text-blue">
+                    Revisar <Icone nome="arrow" />
+                  </span>
+                </button>
+              );
+            })}
+            {lista.carregando && (
               <p role="status" className="m-0 border-b border-line px-5 py-6 text-muted">
-                Carregando a fila…
+                Carregando…
               </p>
             )}
-            {fila.proximo && !fila.carregando && (
+            {lista.proximo && !lista.carregando && (
               <div className="border-b border-line p-4">
                 <Botao
                   variante="secondary"
                   className="w-full"
-                  onClick={() => carregar(fila.proximo)}
+                  onClick={() => carregar(aba, lista.proximo)}
                 >
                   Carregar mais
                 </Botao>
@@ -223,10 +349,11 @@ export function PainelModeracao() {
             </aside>
           </section>
 
-          {atual && (
+          {selecao && (
             <PainelRevisao
-              key={atual.wordId}
-              wordId={atual.wordId}
+              key={`${selecao.wordId}:${selecao.senseId}`}
+              wordId={selecao.wordId}
+              senseInicial={selecao.senseId}
               aoAtualizar={aoAtualizar}
             />
           )}
@@ -253,9 +380,12 @@ async function carregarEstadoPalavra(wordId: string): Promise<EstadoPalavra> {
 
 function PainelRevisao({
   wordId,
+  senseInicial,
   aoAtualizar,
 }: {
   wordId: string;
+  /** Sentido a abrir primeiro (o escolhido na lista). */
+  senseInicial?: string;
   aoAtualizar: (palavra: AdminWordApi) => void;
 }) {
   const [estado, setEstado] = useState<EstadoPalavra>({ tipo: "carregando" });
@@ -270,11 +400,12 @@ function PainelRevisao({
     setSentidoId(
       (atual) =>
         (atual && senses.some((s) => s.senseId === atual) ? atual : null) ??
+        senses.find((s) => s.senseId === senseInicial)?.senseId ??
         senses.find(emAberto)?.senseId ??
         senses[0]?.senseId ??
         null,
     );
-  }, []);
+  }, [senseInicial]);
 
   const recarregar = useCallback(async () => {
     const novo = await carregarEstadoPalavra(wordId);

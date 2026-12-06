@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Moderação das sugestões (rotas /api/admin/moderation e /api/admin/words).
+ * Moderação das sugestões (rotas /api/admin/moderation/* e /api/admin/words).
  * Perfis ADMIN e MASTER. Toda decisão envia a `version` da palavra que está
  * na tela; se ela mudou nesse meio tempo, a API responde 409.
  */
@@ -9,16 +9,30 @@ import type {
   AdminWordApi,
   AprovacaoApi,
   EdicaoSentidoApi,
-  FilaModeracaoApi,
+  ResumoModeracaoApi,
+  SentidosModeracaoApi,
+  SituacaoSentido,
 } from "./api/tipos";
 import { enviarArquivo, TIPOS_IMAGEM, tipoDoArquivo } from "./envio-arquivo";
 import { requisitarAutenticado } from "./sessao";
 
-export function carregarFila(cursor?: string | null) {
-  const parametros = new URLSearchParams({ limit: "20" });
+/** Quantos sentidos sugeridos estão em aberto, aprovados e rejeitados. */
+export function carregarResumo() {
+  return requisitarAutenticado<ResumoModeracaoApi>("/api/admin/moderation/summary");
+}
+
+/**
+ * Sentidos sugeridos em uma situação (uma aba da moderação). Em aberto: do
+ * envio mais antigo para o mais novo; decididos: da decisão mais recente.
+ */
+export function carregarSentidos(
+  status: SituacaoSentido,
+  cursor?: string | null,
+) {
+  const parametros = new URLSearchParams({ status, limit: "20" });
   if (cursor) parametros.set("cursor", cursor);
-  return requisitarAutenticado<FilaModeracaoApi>(
-    `/api/admin/moderation?${parametros}`,
+  return requisitarAutenticado<SentidosModeracaoApi>(
+    `/api/admin/moderation/senses?${parametros}`,
   );
 }
 

@@ -140,6 +140,30 @@ export type FilaModeracaoApi = {
   nextCursor: string | null;
 };
 
+/** GET /api/admin/moderation/summary: sentidos sugeridos por situação. */
+export type ResumoModeracaoApi = {
+  pending: number;
+  inRecording: number;
+  approved: number;
+  rejected: number;
+};
+
+/** Um sentido sugerido em uma situação (GET /api/admin/moderation/senses). */
+export type ItemSentidoModeracaoApi = {
+  wordId: string;
+  term: string;
+  senseId: string;
+  title: string;
+  status: SituacaoSentido;
+  submitterName: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+};
+export type SentidosModeracaoApi = {
+  items: ItemSentidoModeracaoApi[];
+  nextCursor: string | null;
+};
+
 export type AdminSenseApi = {
   senseId: string;
   title: string;

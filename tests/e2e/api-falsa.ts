@@ -3,7 +3,7 @@ import type {
   AdminUserApi,
   AdminWordApi,
   ContribuicaoApi,
-  FilaModeracaoApi,
+  ItemSentidoModeracaoApi,
   MinhaContribuicaoApi,
   SenseApi,
   SessaoApi,
@@ -136,17 +136,51 @@ const PALAVRA_EM_REVISAO: AdminWordApi = {
   ],
 };
 
-const FILA_MODERACAO: FilaModeracaoApi = {
-  items: [
+/** Palavra com uma sugestão já aprovada, para as abas de histórico. */
+const PALAVRA_APROVADA: AdminWordApi = {
+  wordId: "flecha",
+  term: "flecha",
+  publishedCount: 1,
+  pendingCount: 0,
+  version: 4,
+  senses: [
     {
-      wordId: PALAVRA_EM_REVISAO.wordId,
-      term: PALAVRA_EM_REVISAO.term,
-      pendingCount: 1,
-      lastSubmittedAt: "2026-11-20T13:00:00Z",
+      ...PALAVRA_EM_REVISAO.senses[0],
+      senseId: "flecha-1",
+      title: "Objeto lançado pelo arco",
+      explanation: "Haste com ponta, lançada por um arco.",
+      example: null,
+      youtubeVideoId: "AbCdEfGhIjK",
+      status: "APPROVED",
+      reviewedBy: MODERADOR.userId,
+      reviewedAt: "2026-11-22T15:00:00Z",
     },
   ],
-  nextCursor: null,
 };
+
+/** Uma linha por sentido sugerido, como em GET /api/admin/moderation/senses. */
+const SENTIDOS_MODERACAO: ItemSentidoModeracaoApi[] = [
+  {
+    wordId: PALAVRA_EM_REVISAO.wordId,
+    term: "Escola",
+    senseId: "escola-1",
+    title: "Lugar de estudo",
+    status: "PENDING",
+    submitterName: USUARIO.name,
+    submittedAt: "2026-11-20T13:00:00Z",
+    reviewedAt: null,
+  },
+  {
+    wordId: PALAVRA_APROVADA.wordId,
+    term: "Flecha",
+    senseId: "flecha-1",
+    title: "Objeto lançado pelo arco",
+    status: "APPROVED",
+    submitterName: USUARIO.name,
+    submittedAt: "2026-11-21T10:00:00Z",
+    reviewedAt: "2026-11-22T15:00:00Z",
+  },
+];
 
 const CONTAS: AdminUserApi[] = [
   { ...USUARIO, status: "ACTIVE", createdAt: "2026-10-01T10:00:00Z" },
@@ -276,11 +310,21 @@ export async function usarApiFalsa(
     if (caminho.startsWith("/api/admin/")) {
       if (!comSessao) return problema(route, 401, "Sessão ausente.");
       if (usuario.role === "USER") return problema(route, 403, "Sem permissão.");
-      if (caminho === "/api/admin/moderation") {
-        return route.fulfill({ json: FILA_MODERACAO });
+      if (caminho === "/api/admin/moderation/summary") {
+        return route.fulfill({
+          json: { pending: 1, inRecording: 0, approved: 1, rejected: 0 },
+        });
+      }
+      if (caminho === "/api/admin/moderation/senses") {
+        const status = url.searchParams.get("status");
+        const items = SENTIDOS_MODERACAO.filter((i) => i.status === status);
+        return route.fulfill({ json: { items, nextCursor: null } });
       }
       if (caminho === `/api/admin/words/${PALAVRA_EM_REVISAO.wordId}`) {
         return route.fulfill({ json: PALAVRA_EM_REVISAO });
+      }
+      if (caminho === `/api/admin/words/${PALAVRA_APROVADA.wordId}`) {
+        return route.fulfill({ json: PALAVRA_APROVADA });
       }
       if (caminho === "/api/admin/users") {
         const perfil = url.searchParams.get("role");
