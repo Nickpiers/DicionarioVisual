@@ -35,3 +35,22 @@ test("mostra página de não encontrado para palavra inexistente", async ({ page
   await page.goto("/palavras/nao-existe/");
   await expect(page).toHaveTitle(/Palavra não encontrada/);
 });
+
+test("em Todas as palavras, busca por similaridade só ao clicar em Buscar", async ({ page }) => {
+  await page.goto("/palavras/");
+  const titulo = page.getByRole("heading", { level: 2, name: /significados cadastrados/ });
+  await expect(titulo).toBeVisible();
+  const total = await titulo.textContent();
+
+  await page.getByLabel("Buscar palavra").fill("banko");
+  await expect(titulo).toHaveText(total ?? "");
+
+  await page.getByRole("button", { name: "Buscar" }).click();
+  await expect(
+    page.getByRole("heading", { level: 2, name: /significados? encontrados? para “banko”/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: "BANCO" }).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Todas" }).click();
+  await expect(titulo).toHaveText(total ?? "");
+});

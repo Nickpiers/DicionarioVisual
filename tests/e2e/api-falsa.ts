@@ -278,10 +278,12 @@ export async function usarApiFalsa(
 
     if (caminho === "/api/words/search") {
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
-      const items = PALAVRAS.filter((p) => p.term.includes(q)).map((p) => ({
+      // "banko" imita a busca por similaridade (erro de grafia).
+      const alvo = q === "banko" ? "banco" : q;
+      const items = PALAVRAS.filter((p) => p.term.includes(alvo)).map((p) => ({
         wordId: p.wordId,
         term: p.term,
-        match: "CONTAINS" as const,
+        match: alvo === q ? ("CONTAINS" as const) : ("SIMILAR" as const),
       }));
       return route.fulfill({ json: { query: q, items } });
     }
