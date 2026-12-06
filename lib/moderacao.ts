@@ -84,6 +84,17 @@ export function rejeitar(
 }
 
 /**
+ * Exclui o sentido da base, em qualquer status, com vídeo e imagem. Só o
+ * MASTER. Se for o último sentido, a palavra também é removida.
+ */
+export function excluirSentido(wordId: string, senseId: string, version: number) {
+  return requisitarAutenticado(
+    `/api/admin/words/${encodeURIComponent(wordId)}/senses/${encodeURIComponent(senseId)}?${new URLSearchParams({ version: String(version) })}`,
+    { metodo: "DELETE" },
+  );
+}
+
+/**
  * Salva o conteúdo do sentido sem mudar o status (a sugestão continua em
  * análise ou em gravação). Substitui o conteúdo: envie o sentido completo.
  */

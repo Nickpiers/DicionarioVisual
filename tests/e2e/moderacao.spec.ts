@@ -5,7 +5,7 @@ test("uma aba para cada situação das sugestões", async ({ page }) => {
   await usarApiFalsa(page, { logado: true, usuario: MODERADOR });
   await page.goto("/moderacao");
 
-  const pendentes = page.getByRole("tab", { name: /Pendentes/ });
+  const pendentes = page.getByRole("tab", { name: /Em análise/ });
   const gravacao = page.getByRole("tab", { name: /Em gravação/ });
   const aprovados = page.getByRole("tab", { name: /Publicadas/ });
   const rejeitados = page.getByRole("tab", { name: /Rejeitados/ });
@@ -108,14 +108,14 @@ test("busca entre os sentidos publicados", async ({ page }) => {
   await expect(flecha).toBeVisible();
 
   // A busca só existe na aba Publicadas.
-  await page.getByRole("tab", { name: /Pendentes/ }).click();
+  await page.getByRole("tab", { name: /Em análise/ }).click();
   await expect(busca).toHaveCount(0);
 });
 
 test("só a conta Master vê e abre a gestão de usuários", async ({ page }) => {
   await usarApiFalsa(page, { logado: true, usuario: ADMINISTRADOR });
   await page.goto("/moderacao");
-  await expect(page.getByRole("tab", { name: /Pendentes/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Em análise/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Gestão de usuários" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Conta de Carla Dias" }).click();
@@ -134,4 +134,30 @@ test("a conta Master vê a gestão de usuários", async ({ page }) => {
   await page.goto("/moderacao");
   await page.getByRole("link", { name: "Gestão de usuários" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Gestão de usuários" })).toBeVisible();
+});
+
+test("a conta Master exclui um sentido da base", async ({ page }) => {
+  const api = await usarApiFalsa(page, { logado: true, usuario: MODERADOR });
+  await page.goto("/moderacao");
+  await expect(page.getByRole("heading", { name: /^ESCOLA - / })).toBeVisible();
+
+  let mensagem = "";
+  page.once("dialog", (dialogo) => {
+    mensagem = dialogo.message();
+    void dialogo.accept();
+  });
+  await page.getByRole("button", { name: "Excluir sentido" }).click();
+
+  await expect(page.getByText(/excluídos da base/)).toBeVisible();
+  expect(mensagem).toContain("não pode ser desfeita");
+  expect(api.exclusoes).toEqual(["escola/escola-1?version=3"]);
+  await expect(page.getByRole("button", { name: /Escola.*Lugar de estudo/ })).toHaveCount(0);
+});
+
+test("administrador comum não vê o botão de excluir", async ({ page }) => {
+  await usarApiFalsa(page, { logado: true, usuario: ADMINISTRADOR });
+  await page.goto("/moderacao");
+  await expect(page.getByRole("heading", { name: /^ESCOLA - / })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rejeitar" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Excluir sentido" })).toHaveCount(0);
 });

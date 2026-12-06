@@ -29,6 +29,7 @@ import {
   enviarImagem,
   marcarParaGravacao,
   rejeitar,
+  excluirSentido,
 } from "@/lib/moderacao";
 import { idDoYoutube } from "@/lib/video";
 import {
@@ -60,7 +61,7 @@ const ABAS: {
 }[] = [
   {
     id: "PENDING",
-    rotulo: "Pendentes",
+    rotulo: "Em análise",
     contagem: "pending",
     ordem: "Mais antigas primeiro",
     vazio: "Nenhuma sugestão aguardando análise. Bom trabalho!",
@@ -129,6 +130,8 @@ export function PainelModeracao() {
   const [resumo, setResumo] = useState<ResumoModeracaoApi | null>(null);
   const [lista, setLista] = useState<EstadoLista>(listaVazia);
   const [selecao, setSelecao] = useState<Selecao | null>(null);
+  /** Aviso mostrado no lugar do painel depois de excluir um sentido. */
+  const [excluido, setExcluido] = useState<string | null>(null);
 
   const atualizarResumo = useCallback(async () => {
     try {
@@ -190,6 +193,7 @@ export function PainelModeracao() {
     abaAtual.current = nova;
     setAba(nova);
     setSelecao(null);
+    setExcluido(null);
     setBusca("");
     buscaAtual.current = "";
     // Recarrega sempre: decisões tomadas em outra aba mudam as listas.
@@ -211,6 +215,20 @@ export function PainelModeracao() {
           (i) => i.wordId !== palavra.wordId || situacao.get(i.senseId) === i.status,
         ),
       }));
+      void atualizarResumo();
+    },
+    [atualizarResumo],
+  );
+
+  /** Sentido excluído (só o MASTER): sai da lista e o painel fecha com um aviso. */
+  const aoExcluir = useCallback(
+    (wordId: string, senseId: string, texto: string) => {
+      setLista((l) => ({
+        ...l,
+        itens: l.itens.filter((i) => i.wordId !== wordId || i.senseId !== senseId),
+      }));
+      setSelecao(null);
+      setExcluido(texto);
       void atualizarResumo();
     },
     [atualizarResumo],
@@ -337,7 +355,10 @@ export function PainelModeracao() {
                   type="button"
                   aria-current={ativo ? "true" : undefined}
                   onClick={() =>
-                    setSelecao({ wordId: item.wordId, senseId: item.senseId })
+                    {
+                      setExcluido(null);
+                      setSelecao({ wordId: item.wordId, senseId: item.senseId });
+                    }
                   }
                   className={`grid min-h-[84px] w-full grid-cols-[44px_1fr_auto] items-center gap-[10px] border-0 border-b border-line px-[18px] py-3 text-left hover:bg-blue-soft ${ativo ? "bg-blue-soft" : "bg-white"}`}
                 >
@@ -388,13 +409,23 @@ export function PainelModeracao() {
             )}
           </section>
 
-          {selecao && (
+          {selecao ? (
             <PainelRevisao
               key={`${selecao.wordId}:${selecao.senseId}`}
               wordId={selecao.wordId}
               senseInicial={selecao.senseId}
               aoAtualizar={aoAtualizar}
+              podeExcluir={master}
+              aoExcluir={aoExcluir}
             />
+          ) : (
+            excluido && (
+              <aside className="col-[1] row-[1] rounded-[14px] border border-line bg-white p-[22px] shadow-card phone:p-4">
+                <Alerta tipo="sucesso" className="mt-0">
+                  {excluido}
+                </Alerta>
+              </aside>
+            )
           )}
         </div>
       </section>
@@ -421,11 +452,16 @@ function PainelRevisao({
   wordId,
   senseInicial,
   aoAtualizar,
+  podeExcluir,
+  aoExcluir,
 }: {
   wordId: string;
   /** Sentido a abrir primeiro (o escolhido na lista). */
   senseInicial?: string;
   aoAtualizar: (palavra: AdminWordApi) => void;
+  /** Só o MASTER exclui sentidos. */
+  podeExcluir: boolean;
+  aoExcluir: (wordId: string, senseId: string, texto: string) => void;
 }) {
   const [estado, setEstado] = useState<EstadoPalavra>({ tipo: "carregando" });
   const [sentidoId, setSentidoId] = useState<string | null>(null);
@@ -559,6 +595,7 @@ function PainelRevisao({
           aoDecidir={aoDecidir}
           aoSalvar={aoSalvar}
           aoConflito={aoConflito}
+          aoExcluir={podeExcluir ? aoExcluir : undefined}
         />
       )}
     </aside>
@@ -589,12 +626,15 @@ function RevisaoSentido({
   aoDecidir,
   aoSalvar,
   aoConflito,
+  aoExcluir,
 }: {
   palavra: AdminWordApi;
   sentido: AdminSenseApi;
   aoDecidir: (palavra: AdminWordApi, texto: string) => void;
   aoSalvar: (palavra: AdminWordApi, texto: string) => void;
   aoConflito: () => void;
+  /** Presente só para o MASTER. */
+  aoExcluir?: (wordId: string, senseId: string, texto: string) => void;
 }) {
   const original: Rascunho = {
     titulo: sentido.title,
@@ -821,6 +861,37 @@ function RevisaoSentido({
       () => rejeitar(palavra.wordId, sentido.senseId, palavra.version, motivo),
       `Sentido “${sentido.title}” rejeitado.`,
     );
+  };
+
+  const excluir = async () => {
+    if (!aoExcluir) return;
+    const ultimo = palavra.senses.length === 1;
+    const confirmado = window.confirm(
+      `Excluir o sentido “${sentido.title}” da palavra “${palavra.term}”?\n\n` +
+        "O sentido sai da base, com o vídeo e a imagem, e some do site e da moderação. " +
+        (ultimo ? "Como é o único sentido, a palavra também será excluída. " : "") +
+        "Esta ação não pode ser desfeita.",
+    );
+    if (!confirmado) return;
+    setOcupado("excluir");
+    setErro(null);
+    try {
+      await excluirSentido(palavra.wordId, sentido.senseId, palavra.version);
+      aoExcluir(
+        palavra.wordId,
+        sentido.senseId,
+        ultimo
+          ? `Sentido “${sentido.title}” e a palavra “${palavra.term}” excluídos da base.`
+          : `Sentido “${sentido.title}” excluído da base.`,
+      );
+    } catch (e) {
+      if (e instanceof ErroApi && e.status === 409) {
+        aoConflito();
+      } else {
+        setErro(mensagemDeErro(e));
+        setOcupado(null);
+      }
+    }
   };
 
   const marcarGravacao = () =>
@@ -1112,8 +1183,13 @@ function RevisaoSentido({
         {aberto && (
           <label className={classeCampo}>
             <span className={classeRotuloCampo}>
-              Observação para o colaborador{" "}
-              <span className="font-normal text-muted">(obrigatória para rejeitar)</span>
+              Observação para o colaborador
+              {sentido.status === "PENDING" && (
+                <>
+                  {" "}
+                  <span className="font-normal text-muted">(obrigatória para rejeitar)</span>
+                </>
+              )}
             </span>
             <textarea
               rows={3}
@@ -1165,14 +1241,17 @@ function RevisaoSentido({
                 ? `Enviando imagem… ${Math.round(progressoImagem * 100)}%`
                 : "Publicando…"}
           </Botao>
-          <Botao
-            variante="danger"
-            icone="x"
-            disabled={ocupado !== null}
-            onClick={rejeitarSentido}
-          >
-            {ocupado === "rejeitar" ? "Rejeitando…" : "Rejeitar"}
-          </Botao>
+          {/* Em gravação a sugestão já foi aceita: segue para a aprovação, sem rejeição. */}
+          {sentido.status === "PENDING" && (
+            <Botao
+              variante="danger"
+              icone="x"
+              disabled={ocupado !== null}
+              onClick={rejeitarSentido}
+            >
+              {ocupado === "rejeitar" ? "Rejeitando…" : "Rejeitar"}
+            </Botao>
+          )}
         </div>
       )}
 
@@ -1198,6 +1277,23 @@ function RevisaoSentido({
           >
             Cancelar
           </Botao>
+        </div>
+      )}
+
+      {aoExcluir && (
+        <div className="mt-6 border-t border-line pt-4">
+          <Botao
+            variante="danger"
+            icone="x"
+            className="w-full"
+            disabled={ocupado !== null}
+            onClick={() => void excluir()}
+          >
+            {ocupado === "excluir" ? "Excluindo…" : "Excluir sentido"}
+          </Botao>
+          <p className="mt-2 mb-0 text-[.76rem] text-muted">
+            Só a conta Master pode excluir. O sentido sai da base, com o vídeo e a imagem.
+          </p>
         </div>
       )}
     </div>

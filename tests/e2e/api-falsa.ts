@@ -239,6 +239,8 @@ export type ApiFalsa = {
   contribuicoes: ContribuicaoApi[];
   /** Corpos recebidos em PUT /api/admin/words/{wordId}/senses/{senseId}. */
   edicoes: EdicaoSentidoApi[];
+  /** Sentidos excluídos (DELETE), como "wordId/senseId?version=N". */
+  exclusoes: string[];
 };
 
 /**
@@ -249,7 +251,7 @@ export async function usarApiFalsa(
   page: Page,
   { logado = false, usuario = USUARIO }: { logado?: boolean; usuario?: Usuario } = {},
 ): Promise<ApiFalsa> {
-  const estado: ApiFalsa = { contribuicoes: [], edicoes: [] };
+  const estado: ApiFalsa = { contribuicoes: [], edicoes: [], exclusoes: [] };
   let comSessao = logado;
 
   // O player do YouTube é trocado por uma página vazia: os testes não dependem
@@ -352,6 +354,12 @@ export async function usarApiFalsa(
             (i.term.toLowerCase().includes(busca) || i.title.toLowerCase().includes(busca)),
         );
         return route.fulfill({ json: { items, nextCursor: null } });
+      }
+      const exclusao = caminho.match(/^\/api\/admin\/words\/([^/]+)\/senses\/([^/]+)$/);
+      if (exclusao && metodo === "DELETE") {
+        if (usuario.role !== "MASTER") return problema(route, 403, "Só a conta Master pode excluir.");
+        estado.exclusoes.push(`${exclusao[1]}/${exclusao[2]}?version=${url.searchParams.get("version")}`);
+        return route.fulfill({ status: 204 });
       }
       if (caminho === `/api/admin/words/${PALAVRA_EM_REVISAO.wordId}`) {
         return route.fulfill({ json: PALAVRA_EM_REVISAO });
