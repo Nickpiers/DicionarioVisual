@@ -5,14 +5,16 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { registrarRecente } from "@/lib/armazenamento";
-import {
-  IMAGEM_APOIO_PADRAO,
-  textoDaFonte,
-  type Palavra,
-} from "@/lib/palavras";
+import { textoDaFonte, type Palavra } from "@/lib/palavras";
 import { Icone } from "./icone";
 import { idDoYoutube } from "@/lib/video";
-import { classeBotao, classeEyebrow, classeRotuloMidia, Eyebrow } from "./ui";
+import {
+  classeBotao,
+  classeEyebrow,
+  classeRotuloMidia,
+  Eyebrow,
+  SemImagemApoio,
+} from "./ui";
 import { VideoSinal } from "./video-sinal";
 
 const ID_SIGNIFICADO = "significado-do-sentido";
@@ -31,9 +33,6 @@ export function ConsultaSentidos({ palavra }: { palavra: Palavra }) {
   );
   const sentido = palavra.sentidos[ativo];
   const total = palavra.sentidos.length;
-  const imagem = sentido.imagem
-    ? { src: sentido.imagem, alt: `Imagem de apoio: ${sentido.curto}` }
-    : IMAGEM_APOIO_PADRAO;
 
   useEffect(() => {
     registrarRecente({
@@ -119,21 +118,20 @@ export function ConsultaSentidos({ palavra }: { palavra: Palavra }) {
             <h3 className={`${classeRotuloMidia} ${classeTituloRotulo}`}>
               <Icone nome="image" /> Imagem de apoio
             </h3>
-            {!sentido.imagem && (
-              <p className="sr-only">
-                Este sentido ainda não tem imagem de apoio.
-              </p>
+            {sentido.imagem ? (
+              <Image
+                src={sentido.imagem}
+                alt={`Imagem de apoio: ${sentido.curto}`}
+                width={1200}
+                height={800}
+                unoptimized
+                loading="eager"
+                sizes="(max-width: 900px) 100vw, 440px"
+                className="h-[190px] w-full rounded-[12px] object-cover tablet:h-[300px] phone:h-[190px]"
+              />
+            ) : (
+              <SemImagemApoio className="h-[190px] rounded-[12px] border-2 border-dashed border-[#98aec5] tablet:h-[300px] phone:h-[190px]" />
             )}
-            <Image
-              src={imagem.src}
-              alt={imagem.alt}
-              width={1200}
-              height={800}
-              unoptimized
-              loading="eager"
-              sizes="(max-width: 900px) 100vw, 440px"
-              className="h-[190px] w-full rounded-[12px] object-cover tablet:h-[300px] phone:h-[190px]"
-            />
             <div className="p-[18px]">
               <h3
                 id={ID_SIGNIFICADO}

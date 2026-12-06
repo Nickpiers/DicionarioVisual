@@ -155,6 +155,8 @@ export type ItemSentidoModeracaoApi = {
   senseId: string;
   title: string;
   status: SituacaoSentido;
+  /** Origem do sentido; sem `submitterName`, é da base inicial ou da equipe. */
+  source: FonteSentido;
   submitterName: string | null;
   submittedAt: string | null;
   reviewedAt: string | null;

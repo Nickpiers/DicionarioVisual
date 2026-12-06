@@ -7,6 +7,7 @@ import {
   Eyebrow,
   IconeSinal,
   SeloSentidos,
+  SemImagemApoio,
 } from "./ui";
 
 /** Cartão de palavra nos resultados e no dicionário (.result-card). */
@@ -47,8 +48,8 @@ export function CartaoSentido({
 }) {
   return (
     <article className="flex flex-col overflow-hidden rounded-[14px] border border-line bg-white shadow-card">
-      {sentido.imagem && (
-        // Imagem do próprio sentido; o texto ao lado já descreve, então é decorativa.
+      {sentido.imagem ? (
+        // Imagem do próprio sentido; o texto abaixo já descreve, então é decorativa.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={sentido.imagem}
@@ -56,9 +57,10 @@ export function CartaoSentido({
           loading="lazy"
           className="h-[170px] w-full bg-blue-soft object-cover"
         />
+      ) : (
+        <SemImagemApoio className="h-[170px] border-b border-line" />
       )}
       <div className="flex flex-1 gap-4 p-[22px] phone:p-4">
-        {!sentido.imagem && <IconeSinal tamanho={25} />}
         <div className="flex flex-1 flex-col">
           <h3 className="my-[6px] text-navy">{palavra.titulo}</h3>
           <strong className="block text-[1.05rem] text-ink">{sentido.curto}</strong>

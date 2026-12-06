@@ -108,6 +108,20 @@ export function IconeSinal({
   );
 }
 
+/* Sem imagem de apoio --------------------------------------------------- */
+
+/** Ocupa o lugar da imagem de apoio quando o sentido não tem uma. */
+export function SemImagemApoio({ className = "" }: { className?: string }) {
+  return (
+    <div
+      className={`flex flex-col items-center justify-center gap-2 bg-blue-soft p-4 text-center ${className}`}
+    >
+      <Icone nome="image" tamanho={28} className="text-blue" />
+      <span className="font-extrabold text-navy">Sem imagem de apoio</span>
+    </div>
+  );
+}
+
 /* Faixa de busca azul (.search-band) ---------------------------------- */
 
 export const classeFaixaBusca =

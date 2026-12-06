@@ -156,13 +156,6 @@ export function filtrarSentidos(lista: Palavra[], filtro: string): SentidoDaPala
   );
 }
 
-/* Imagens locais ------------------------------------------------------ */
-
-export const IMAGEM_APOIO_PADRAO = {
-  src: "/imagens/sinalizante.jpg",
-  alt: "",
-};
-
 /** Texto sobre a origem do conteúdo do sentido. */
 export const textoDaFonte: Record<FonteSentido, string> = {
   INES: "Conteúdo revisado pela equipe do projeto • Referência terminológica: INES",

@@ -74,10 +74,10 @@ const ABAS: {
   },
   {
     id: "APPROVED",
-    rotulo: "Aprovados",
+    rotulo: "Publicadas",
     contagem: "approved",
     ordem: "Mais recentes primeiro",
-    vazio: "Nenhuma sugestão aprovada ainda.",
+    vazio: "Nenhuma sugestão publicada ainda.",
   },
   {
     id: "REJECTED",
@@ -88,13 +88,17 @@ const ABAS: {
   },
 ];
 
-/** Data mostrada em cada linha: a do envio (em aberto) ou a da decisão. */
+/**
+ * Data mostrada em cada linha: a do envio (em aberto) ou a da decisão. Sentido
+ * da base inicial não tem nenhuma das duas.
+ */
 function dataDaLinha(item: ItemSentidoModeracaoApi) {
+  if (!(item.reviewedAt ?? item.submittedAt)) return null;
   switch (item.status) {
     case "APPROVED":
-      return `Aprovado em ${formatarDataCurta(item.reviewedAt)}`;
+      return `Publicada em ${formatarDataCurta(item.reviewedAt)}`;
     case "REJECTED":
-      return `Rejeitado em ${formatarDataCurta(item.reviewedAt)}`;
+      return `Rejeitada em ${formatarDataCurta(item.reviewedAt)}`;
     default:
       return `Enviado em ${formatarDataCurta(item.submittedAt)}`;
   }
@@ -132,12 +136,17 @@ export function PainelModeracao() {
     }
   }, []);
 
+  /** Texto da busca já aplicado à lista (só na aba Publicadas). */
+  const [busca, setBusca] = useState("");
+  const buscaAtual = useRef("");
+
   const carregar = useCallback(async (deAba: Aba, cursor: string | null) => {
+    const termo = buscaAtual.current;
     setLista((l) => ({ ...l, carregando: true, erro: null }));
     try {
-      const pagina = await carregarSentidos(deAba, cursor);
-      // A pessoa pode ter trocado de aba enquanto a página chegava.
-      if (abaAtual.current !== deAba) return;
+      const pagina = await carregarSentidos(deAba, cursor, termo);
+      // A pessoa pode ter trocado de aba ou de busca enquanto a página chegava.
+      if (abaAtual.current !== deAba || buscaAtual.current !== termo) return;
       setLista((l) => ({
         itens: cursor ? [...l.itens, ...pagina.items] : pagina.items,
         proximo: pagina.nextCursor,
@@ -153,10 +162,21 @@ export function PainelModeracao() {
         );
       }
     } catch (erro) {
-      if (abaAtual.current !== deAba) return;
+      if (abaAtual.current !== deAba || buscaAtual.current !== termo) return;
       setLista((l) => ({ ...l, carregando: false, erro: mensagemDeErro(erro) }));
     }
   }, []);
+
+  // Busca enquanto digita, esperando uma pausa curta para não chamar a API a cada letra.
+  useEffect(() => {
+    if (busca.trim() === buscaAtual.current) return;
+    const espera = setTimeout(() => {
+      buscaAtual.current = busca.trim();
+      setLista(listaVazia());
+      void carregar(abaAtual.current, null);
+    }, 300);
+    return () => clearTimeout(espera);
+  }, [busca, carregar]);
 
   useEffect(() => {
     void carregar("PENDING", null);
@@ -168,6 +188,8 @@ export function PainelModeracao() {
     abaAtual.current = nova;
     setAba(nova);
     setSelecao(null);
+    setBusca("");
+    buscaAtual.current = "";
     // Recarrega sempre: decisões tomadas em outra aba mudam as listas.
     setLista(listaVazia());
     void carregar(nova, null);
@@ -262,6 +284,25 @@ export function PainelModeracao() {
               <h2 className="m-0 text-[1.2rem]">{definicao.rotulo}</h2>
               <span className="text-[.8rem] text-muted">{definicao.ordem}</span>
             </div>
+            {aba === "APPROVED" && (
+              <div className="border-b border-line px-5 py-3">
+                <label className="relative block">
+                  <span className="sr-only">Buscar sentido publicado</span>
+                  <Icone
+                    nome="search"
+                    className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+                  />
+                  <input
+                    type="search"
+                    value={busca}
+                    maxLength={80}
+                    placeholder="Buscar palavra ou sentido"
+                    onChange={(e) => setBusca(e.target.value)}
+                    className={`${classeControle} pl-10`}
+                  />
+                </label>
+              </div>
+            )}
             {lista.erro && (
               <div className="border-b border-line px-5 pb-5">
                 <Alerta>
@@ -278,7 +319,9 @@ export function PainelModeracao() {
             )}
             {!lista.carregando && !lista.erro && lista.itens.length === 0 && (
               <p className="m-0 border-b border-line px-5 py-6 text-muted">
-                {definicao.vazio}
+                {buscaAtual.current
+                  ? `Nenhum sentido encontrado para “${buscaAtual.current}”.`
+                  : definicao.vazio}
               </p>
             )}
             {lista.itens.map((item) => {
@@ -308,12 +351,14 @@ export function PainelModeracao() {
                     <small className="block text-[.8rem] break-words text-muted">
                       {item.submitterName
                         ? `Enviado por ${item.submitterName}`
-                        : "Autor não identificado"}
+                        : `Sem pedido de cadastro • Fonte: ${rotuloFonte[item.source]}`}
                     </small>
-                    <small className="mt-[2px] flex items-center gap-[5px] text-[.8rem] text-muted">
-                      <Icone nome="calendar" />
-                      <span>{dataDaLinha(item)}</span>
-                    </small>
+                    {dataDaLinha(item) && (
+                      <small className="mt-[2px] flex items-center gap-[5px] text-[.8rem] text-muted">
+                        <Icone nome="calendar" />
+                        <span>{dataDaLinha(item)}</span>
+                      </small>
+                    )}
                   </span>
                   <span className="flex items-center text-[.82rem] font-extrabold text-blue">
                     Revisar <Icone nome="arrow" />
@@ -615,6 +660,10 @@ function RevisaoSentido({
   const [previa, setPrevia] = useState<string | null>(null);
   const [progressoImagem, setProgressoImagem] = useState<number | null>(null);
   const aberto = emAberto(sentido);
+  const publicado = sentido.status === "APPROVED";
+  /** Sentido publicado só fica editável depois de clicar em "Editar sentido". */
+  const [editando, setEditando] = useState(false);
+  const editavel = aberto || (publicado && editando);
   const idVideo = idDoYoutube(rascunho.video);
 
   // Prévia local da imagem escolhida; o endereço é liberado ao trocar ou sair.
@@ -749,11 +798,23 @@ function RevisaoSentido({
     );
   };
 
+  /** Desfaz o que foi mudado e volta o sentido publicado para leitura. */
+  const cancelarEdicao = () => {
+    setRascunho(original);
+    escolherImagem(null);
+    setErro(null);
+    setEditando(false);
+  };
+
   /** Salva o conteúdo sem decidir: o status do sentido não muda. */
   const salvarAlteracoes = () => {
     const invalido = textosInvalidos();
     if (invalido) {
       setErro(invalido);
+      return;
+    }
+    if (publicado && !idVideo) {
+      setErro("Informe o link ou o id do vídeo em Libras no YouTube. Um sentido publicado não pode ficar sem vídeo.");
       return;
     }
     if (rascunho.video.trim() && !idVideo) {
@@ -772,7 +833,9 @@ function RevisaoSentido({
         );
         aoSalvar(
           salva,
-          `Alterações salvas. O sentido continua ${sentido.status === "IN_RECORDING" ? "em gravação" : "em análise"}.`,
+          publicado
+            ? `Alterações salvas. O sentido “${rascunho.titulo.trim()}” já aparece atualizado no site.`
+            : `Alterações salvas. O sentido continua ${sentido.status === "IN_RECORDING" ? "em gravação" : "em análise"}.`,
         );
       } catch (e) {
         setProgressoImagem(null);
@@ -906,9 +969,9 @@ function RevisaoSentido({
 
       <div className="mb-1 flex items-end justify-between gap-4 phone:flex-col phone:items-start">
         <div>
-          <Eyebrow>{aberto ? "Conteúdo editável" : "Conteúdo"}</Eyebrow>
+          <Eyebrow>{editavel ? "Conteúdo editável" : "Conteúdo"}</Eyebrow>
           <h3 className="mt-[3px] mb-0 text-navy">
-            {aberto ? "Faça os ajustes necessários" : "Dados do sentido"}
+            {editavel ? "Faça os ajustes necessários" : "Dados do sentido"}
           </h3>
         </div>
         {aberto && (
@@ -916,9 +979,19 @@ function RevisaoSentido({
             Salve sem decidir ou use as alterações ao aprovar.
           </span>
         )}
+        {publicado && !editando && (
+          <Botao variante="secondary" icone="edit" onClick={() => setEditando(true)}>
+            Editar sentido
+          </Botao>
+        )}
+        {publicado && editando && (
+          <span className="text-[.76rem] text-muted">
+            As alterações aparecem no site assim que você salvar.
+          </span>
+        )}
       </div>
 
-      <fieldset disabled={!aberto || ocupado !== null} className="m-0 min-w-0 border-0 p-0">
+      <fieldset disabled={!editavel || ocupado !== null} className="m-0 min-w-0 border-0 p-0">
         <div className="grid grid-cols-2 gap-[14px] phone:grid-cols-1">
           <label className={classeCampo}>
             <span className={classeRotuloCampo}>Nome do sentido *</span>
@@ -989,7 +1062,7 @@ function RevisaoSentido({
             )}
             <label className={classeCampo}>
               <span className={classeRotuloCampo}>
-                Link do YouTube {aberto && "*"}
+                Link do YouTube {editavel && "*"}
               </span>
               <input
                 className={classeControle}
@@ -1002,7 +1075,9 @@ function RevisaoSentido({
             <small id="dica-video" className="mt-[5px] block text-muted">
               {rascunho.video && !idVideo
                 ? "Link não reconhecido. Use um link do YouTube ou o id de 11 caracteres."
-                : "Obrigatório para aprovar: nenhum sentido é publicado sem vídeo."}
+                : publicado
+                  ? "Obrigatório: um sentido publicado não fica sem vídeo."
+                  : "Obrigatório para aprovar: nenhum sentido é publicado sem vídeo."}
             </small>
           </div>
           <div>
@@ -1028,25 +1103,27 @@ function RevisaoSentido({
                 )}
               </div>
             )}
-            {aberto && (
+            {editavel && (
               <div className="mt-3 grid">
                 <ZonaUpload tipo="image" aoSelecionar={escolherImagem} />
               </div>
             )}
             <small className="mt-[5px] block text-muted" aria-live="polite">
-              {!aberto
+              {!editavel
                 ? sentido.imageUrl
                   ? "Imagem publicada com o sentido."
                   : "Sentido sem imagem de apoio."
                 : {
-                    nova: "Nova imagem: vai junto ao salvar ou aprovar.",
+                    nova: publicado
+                      ? "Nova imagem: substitui a publicada ao salvar."
+                      : "Nova imagem: vai junto ao salvar ou aprovar.",
                     sugestao:
                       "Imagem enviada pela pessoa: só é publicada se você salvar ou aprovar com ela.",
                     atual: "Imagem do sentido. Escolha outra para trocar.",
                     nenhuma: "Opcional. Sem imagem de apoio.",
                   }[origemImagem]}
             </small>
-            {aberto && (
+            {editavel && (
               <div className="mt-2 flex flex-wrap gap-2">
                 {imagemSugestao && origemImagem !== "sugestao" && (
                   <Botao
@@ -1134,6 +1211,31 @@ function RevisaoSentido({
             onClick={rejeitarSentido}
           >
             {ocupado === "rejeitar" ? "Rejeitando…" : "Rejeitar"}
+          </Botao>
+        </div>
+      )}
+
+      {publicado && editando && (
+        <div className="mt-[18px] grid gap-[9px]">
+          <Botao
+            variante="primary"
+            icone="check"
+            disabled={ocupado !== null}
+            onClick={salvarAlteracoes}
+          >
+            {ocupado !== "salvar"
+              ? "Salvar alterações"
+              : progressoImagem !== null
+                ? `Enviando imagem… ${Math.round(progressoImagem * 100)}%`
+                : "Salvando…"}
+          </Botao>
+          <Botao
+            variante="secondary"
+            icone="x"
+            disabled={ocupado !== null}
+            onClick={cancelarEdicao}
+          >
+            Cancelar
           </Botao>
         </div>
       )}

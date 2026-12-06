@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 export type NomeIcone =
+  | "edit"
   | "book"
   | "search"
   | "contrast"
@@ -91,6 +92,7 @@ const caminhos: Record<NomeIcone, ReactNode> = {
   ),
   x: <path d="m6 6 12 12M18 6 6 18" />,
   check: <path d="m5 12 4 4L19 6" />,
+  edit: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />,
   upload: (
     <>
       <path d="M12 16V4m0 0L7 9m5-5 5 5" />

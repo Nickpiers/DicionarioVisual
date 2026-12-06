@@ -28,8 +28,10 @@ export function carregarResumo() {
 export function carregarSentidos(
   status: SituacaoSentido,
   cursor?: string | null,
+  busca?: string,
 ) {
   const parametros = new URLSearchParams({ status, limit: "20" });
+  if (busca?.trim()) parametros.set("q", busca.trim());
   if (cursor) parametros.set("cursor", cursor);
   return requisitarAutenticado<SentidosModeracaoApi>(
     `/api/admin/moderation/senses?${parametros}`,

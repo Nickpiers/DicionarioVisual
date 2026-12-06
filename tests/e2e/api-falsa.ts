@@ -3,6 +3,7 @@ import type {
   AdminUserApi,
   AdminWordApi,
   ContribuicaoApi,
+  EdicaoSentidoApi,
   ItemSentidoModeracaoApi,
   MinhaContribuicaoApi,
   SenseApi,
@@ -166,6 +167,7 @@ const SENTIDOS_MODERACAO: ItemSentidoModeracaoApi[] = [
     senseId: "escola-1",
     title: "Lugar de estudo",
     status: "PENDING",
+    source: "COLABORADOR",
     submitterName: USUARIO.name,
     submittedAt: "2026-11-20T13:00:00Z",
     reviewedAt: null,
@@ -176,9 +178,22 @@ const SENTIDOS_MODERACAO: ItemSentidoModeracaoApi[] = [
     senseId: "flecha-1",
     title: "Objeto lançado pelo arco",
     status: "APPROVED",
+    source: "COLABORADOR",
     submitterName: USUARIO.name,
     submittedAt: "2026-11-21T10:00:00Z",
     reviewedAt: "2026-11-22T15:00:00Z",
+  },
+  {
+    // Sentido da base inicial: sem sugestão, sem data de decisão.
+    wordId: "banco",
+    term: "Banco",
+    senseId: "banco-1",
+    title: "Instituição financeira",
+    status: "APPROVED",
+    source: "INES",
+    submitterName: null,
+    submittedAt: null,
+    reviewedAt: null,
   },
 ];
 
@@ -213,6 +228,8 @@ const problema = (route: Route, status: number, detail: string) =>
 export type ApiFalsa = {
   /** Corpos recebidos em POST /api/contributions, para conferir no teste. */
   contribuicoes: ContribuicaoApi[];
+  /** Corpos recebidos em PUT /api/admin/words/{wordId}/senses/{senseId}. */
+  edicoes: EdicaoSentidoApi[];
 };
 
 /**
@@ -223,7 +240,7 @@ export async function usarApiFalsa(
   page: Page,
   { logado = false, usuario = USUARIO }: { logado?: boolean; usuario?: Usuario } = {},
 ): Promise<ApiFalsa> {
-  const estado: ApiFalsa = { contribuicoes: [] };
+  const estado: ApiFalsa = { contribuicoes: [], edicoes: [] };
   let comSessao = logado;
 
   // O player do YouTube é trocado por uma página vazia: os testes não dependem
@@ -312,12 +329,17 @@ export async function usarApiFalsa(
       if (usuario.role === "USER") return problema(route, 403, "Sem permissão.");
       if (caminho === "/api/admin/moderation/summary") {
         return route.fulfill({
-          json: { pending: 1, inRecording: 0, approved: 1, rejected: 0 },
+          json: { pending: 1, inRecording: 0, approved: 2, rejected: 0 },
         });
       }
       if (caminho === "/api/admin/moderation/senses") {
         const status = url.searchParams.get("status");
-        const items = SENTIDOS_MODERACAO.filter((i) => i.status === status);
+        const busca = (url.searchParams.get("q") ?? "").toLowerCase();
+        const items = SENTIDOS_MODERACAO.filter(
+          (i) =>
+            i.status === status &&
+            (i.term.toLowerCase().includes(busca) || i.title.toLowerCase().includes(busca)),
+        );
         return route.fulfill({ json: { items, nextCursor: null } });
       }
       if (caminho === `/api/admin/words/${PALAVRA_EM_REVISAO.wordId}`) {
@@ -325,6 +347,29 @@ export async function usarApiFalsa(
       }
       if (caminho === `/api/admin/words/${PALAVRA_APROVADA.wordId}`) {
         return route.fulfill({ json: PALAVRA_APROVADA });
+      }
+      if (
+        caminho === `/api/admin/words/${PALAVRA_APROVADA.wordId}/senses/flecha-1` &&
+        metodo === "PUT"
+      ) {
+        const corpo = req.postDataJSON() as EdicaoSentidoApi;
+        estado.edicoes.push(corpo);
+        const [sentidoAtual] = PALAVRA_APROVADA.senses;
+        return route.fulfill({
+          json: {
+            ...PALAVRA_APROVADA,
+            version: PALAVRA_APROVADA.version + 1,
+            senses: [
+              {
+                ...sentidoAtual,
+                title: corpo.title,
+                explanation: corpo.explanation,
+                example: corpo.example ?? null,
+                grammaticalClass: corpo.grammaticalClass ?? null,
+              },
+            ],
+          },
+        });
       }
       if (caminho === "/api/admin/users") {
         const perfil = url.searchParams.get("role");
