@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { classesGramaticais, enviarContribuicao } from "@/lib/contribuicoes";
 import { capitalizar } from "@/lib/palavras";
 import { useSessao } from "@/lib/sessao";
-import { idDoYoutube } from "@/lib/video";
+import { idDoYoutube, urlEmbedYoutube } from "@/lib/video";
 import { AvisoVerificacao } from "./aviso-verificacao";
 import { Alerta, Campo, CampoSelecao, ZonaUpload } from "./campos";
 import { Icone } from "./icone";
@@ -36,13 +36,56 @@ type EstadoSentido = {
 const TERMO_VALIDO = "[\\p{L}][\\p{L} \\-]*";
 /** No máximo 5 palavras (regra da API). */
 const termoTemMaisDe5Palavras = (termo: string) =>
-  termo.trim().split(/[\s-]+/).filter(Boolean).length > 5;
+  termo
+    .trim()
+    .split(/[\s-]+/)
+    .filter(Boolean).length > 5;
 
-const passos = [
-  "Envie a palavra e os significados",
-  "Nossa equipe revisa o conteúdo",
-  "A palavra é publicada para todos",
+/**
+ * Etapas da contribuição, cada uma com um vídeo explicativo em Libras.
+ * Para publicar um vídeo, preencha `video` com o link ou o id do YouTube;
+ * enquanto estiver vazio, a etapa mostra um quadro no lugar do vídeo.
+ */
+const passos: { texto: string; video: string }[] = [
+  // TODO: preencher quando os três vídeos em Libras forem gravados.
+  { texto: "Envie a palavra e os significados", video: "" },
+  { texto: "Nossa equipe revisa o conteúdo", video: "" },
+  { texto: "A palavra é publicada para todos", video: "" },
 ];
+
+/** Vídeo em Libras de uma etapa do "Como funciona", ou o aviso de que ainda não existe. */
+function VideoPasso({
+  numero,
+  texto,
+  video,
+}: {
+  numero: number;
+  texto: string;
+  video: string;
+}) {
+  const id = idDoYoutube(video);
+  if (!id) {
+    return (
+      <div className="my-2 flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-[10px] border-2 border-dashed border-[#6f8fb3] bg-[#103963] p-3 text-center text-[.9rem] text-[#dbeaff]">
+        <Icone nome="video" tamanho={26} />
+        Vídeo em Libras desta etapa em breve.
+      </div>
+    );
+  }
+  return (
+    <div className="relative my-2 aspect-video w-full overflow-hidden rounded-[10px] bg-[#103963]">
+      <iframe
+        src={urlEmbedYoutube(id)}
+        title={`Como funciona em Libras, etapa ${numero}: ${texto}`}
+        loading="lazy"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        referrerPolicy="strict-origin-when-cross-origin"
+        allowFullScreen
+        className="absolute inset-0 size-full border-0"
+      />
+    </div>
+  );
+}
 
 const classeNumeroSecao =
   "grid size-8 flex-none place-items-center rounded-full font-extrabold";
@@ -105,8 +148,13 @@ export function FormularioContribuicao({
   ]);
   const [enviando, setEnviando] = useState(false);
   /** Progresso do vídeo sendo enviado agora (sentido e porcentagem), para o botão. */
-  const [progresso, setProgresso] = useState<{ sentido: number; porcento: number } | null>(null);
+  const [progresso, setProgresso] = useState<{
+    sentido: number;
+    porcento: number;
+  } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  /** No celular, o "Como funciona" fica recolhido até a pessoa abrir. */
+  const [comoFuncionaAberto, setComoFuncionaAberto] = useState(false);
 
   const atualizarSentido = (id: number, mudanca: Partial<EstadoSentido>) =>
     setSentidos((lista) =>
@@ -129,7 +177,9 @@ export function FormularioContribuicao({
       );
       return;
     }
-    if (sentidos.some((s) => s.video === "youtube" && !idDoYoutube(s.linkYoutube))) {
+    if (
+      sentidos.some((s) => s.video === "youtube" && !idDoYoutube(s.linkYoutube))
+    ) {
       setErro(
         "Confira o link do YouTube de cada sentido marcado como “Link do YouTube”. Use um link do YouTube ou o id de 11 caracteres.",
       );
@@ -153,7 +203,9 @@ export function FormularioContribuicao({
       },
       (indice, fracao) =>
         setProgresso(
-          fracao < 1 ? { sentido: indice + 1, porcento: Math.round(fracao * 100) } : null,
+          fracao < 1
+            ? { sentido: indice + 1, porcento: Math.round(fracao * 100) }
+            : null,
         ),
     );
     setProgresso(null);
@@ -195,21 +247,49 @@ export function FormularioContribuicao({
             <Icone nome="book" />
             Acompanhar minhas contribuições
           </Link>
-          <div className="mt-7 rounded-[14px] bg-navy p-5 text-white tablet:grid tablet:grid-cols-3 tablet:gap-3 phone:block">
-            <strong className="mb-[14px] block tablet:col-span-full">
+          <div className="mt-7 rounded-[14px] bg-navy p-5 text-white phone:px-3 phone:py-2">
+            <strong className="mb-[14px] block phone:hidden">
               Como funciona
             </strong>
-            {passos.map((passo, indice) => (
-              <div
-                key={passo}
-                className="flex items-center gap-3 tablet:items-start"
-              >
-                <span className={`${classeNumeroSecao} bg-white text-navy`}>
-                  {indice + 1}
-                </span>
-                <p className="my-2 text-[#dbeaff]">{passo}</p>
-              </div>
-            ))}
+            {/* No celular o título vira um botão que abre e fecha as etapas. */}
+            <button
+              type="button"
+              aria-expanded={comoFuncionaAberto}
+              aria-controls="como-funciona-etapas"
+              onClick={() => setComoFuncionaAberto((aberto) => !aberto)}
+              className="hidden min-h-[44px] w-full items-center justify-between gap-3 text-left font-bold text-white phone:flex"
+            >
+              Como funciona
+              <Icone
+                nome="arrow"
+                tamanho={18}
+                className={`transition-transform ${comoFuncionaAberto ? "-rotate-90" : "rotate-90"}`}
+              />
+            </button>
+            <div
+              id="como-funciona-etapas"
+              className={comoFuncionaAberto ? "phone:mt-3" : "phone:hidden"}
+            >
+              {passos.map((passo, indice) => {
+                return (
+                  <div key={passo.texto} className="mb-4 last:mb-0">
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`${classeNumeroSecao} bg-white text-navy`}
+                      >
+                        {indice + 1}
+                      </span>
+                      <p className="my-2 text-[#dbeaff]">{passo.texto}</p>
+                    </div>
+                    <VideoPasso
+                      numero={indice + 1}
+                      texto={passo.texto}
+                      video={passo.video}
+                    />
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -477,7 +557,10 @@ export function FormularioContribuicao({
                     />
                     {sentido.linkYoutube.trim() &&
                       (idDoYoutube(sentido.linkYoutube) ? (
-                        <VideoSinal video={sentido.linkYoutube} titulo="prévia do link" />
+                        <VideoSinal
+                          video={sentido.linkYoutube}
+                          titulo="prévia do link"
+                        />
                       ) : (
                         <p className="m-0 text-[.8rem] font-extrabold text-red">
                           Link não reconhecido. Use um link do YouTube.
@@ -502,8 +585,8 @@ export function FormularioContribuicao({
               </div>
               {sentido.arquivoImagem && (
                 <Alerta tipo="info">
-                  A imagem é opcional e passa pela revisão da equipe junto com
-                  o sentido: ela só é publicada se for aprovada.
+                  A imagem é opcional e passa pela revisão da equipe junto com o
+                  sentido: ela só é publicada se for aprovada.
                 </Alerta>
               )}
               {sentido.video !== "comissao" && (

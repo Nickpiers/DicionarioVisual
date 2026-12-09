@@ -75,3 +75,30 @@ test("e-mail não verificado não consegue enviar", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Enviar para aprovação" })).toBeDisabled();
   await expect(page.getByText("Confirme seu e-mail para liberar o envio.")).toBeVisible();
 });
+
+test("cada etapa do Como funciona tem o lugar do vídeo em Libras", async ({ page }) => {
+  await usarApiFalsa(page, { logado: true });
+  await page.goto("/contribuir");
+
+  // Enquanto os vídeos não forem gravados, cada etapa mostra um quadro no lugar.
+  await expect(page.getByText("Vídeo em Libras desta etapa em breve.")).toHaveCount(3);
+  await expect(page.getByText("Vídeo em Libras desta etapa em breve.").first()).toBeVisible();
+});
+
+test("no celular o Como funciona fica recolhido e abre pelo botão", async ({ page }) => {
+  await usarApiFalsa(page, { logado: true });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("/contribuir");
+
+  const botao = page.getByRole("button", { name: "Como funciona" });
+  const primeiroVideo = page.getByText("Vídeo em Libras desta etapa em breve.").first();
+  await expect(botao).toHaveAttribute("aria-expanded", "false");
+  await expect(primeiroVideo).toBeHidden();
+
+  await botao.click();
+  await expect(botao).toHaveAttribute("aria-expanded", "true");
+  await expect(primeiroVideo).toBeVisible();
+
+  await botao.click();
+  await expect(primeiroVideo).toBeHidden();
+});
