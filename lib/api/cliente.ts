@@ -1,4 +1,5 @@
 import { erroDaResposta, erroDeRede } from "./erros";
+import { esquecerConsultas } from "./publico";
 
 /**
  * Chamada à API feita no navegador. Sempre pelo proxy `/api` do próprio site
@@ -30,6 +31,9 @@ export async function requisitar<T = void>(
   }
 
   if (!resposta.ok) throw await erroDaResposta(resposta);
+  // Uma alteração pode criar, publicar ou remover palavras: as consultas
+  // guardadas em memória deixam de valer.
+  if (metodo !== "GET") esquecerConsultas();
   if (resposta.status === 204) return undefined as T;
   const texto = await resposta.text();
   return (texto ? JSON.parse(texto) : undefined) as T;

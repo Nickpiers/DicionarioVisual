@@ -31,6 +31,15 @@ function emMemoria<T>(chave: string, carregar: () => Promise<T>): Promise<T> {
   return valor;
 }
 
+/**
+ * Esquece as consultas guardadas em memória. Chamado depois de qualquer
+ * alteração na API (aprovar, editar, excluir, contribuir), para a busca e a
+ * lista mostrarem na hora o que acabou de mudar.
+ */
+export function esquecerConsultas() {
+  memoria.clear();
+}
+
 async function obterJson<T>(caminho: string): Promise<T> {
   let resposta: Response;
   try {

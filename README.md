@@ -29,7 +29,8 @@ npm run test:acessibilidade # build + só acessibilidade (axe-core, WCAG 2.1 AA)
 - O site é **estático** (`output: "export"`, pasta `out/`), publicado no S3 atrás
   do mesmo CloudFront da API. Não há servidor Node em produção.
 - Consultas públicas (lista, busca, detalhe) rodam no navegador, pelo `/api`
-  (`lib/api/publico.ts`), com cache em memória de 2 minutos. O build não chama a API.
+  (`lib/api/publico.ts`), com cache em memória de 2 minutos, descartado depois de qualquer alteração
+  feita pelo site (aprovar, editar, excluir). O build não chama a API.
 - Existe uma única página de palavra, `/palavras/_/`. O CloudFront (uma
   CloudFront Function no template do backend) entrega essa página para qualquer
   `/palavras/<slug>/`, e o componente lê o slug do endereço; no `next dev` um

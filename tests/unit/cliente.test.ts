@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { requisitar } from "@/lib/api/cliente";
 import { ErroApi } from "@/lib/api/erros";
+import { buscarPalavras } from "@/lib/api/publico";
 
 function simularFetch(resposta: Response | Error) {
   const fetch = vi.fn(async () => {
@@ -51,5 +52,29 @@ describe("requisitar", () => {
     const erro = await requisitar("/api/x").catch((e) => e);
     expect(erro).toBeInstanceOf(ErroApi);
     expect(erro.status).toBe(0);
+  });
+
+  it("esquece as buscas guardadas depois de uma alteração", async () => {
+    // Antes da aprovação, a busca não encontra a palavra.
+    simularFetch(Response.json({ query: "lua", items: [] }));
+    await expect(buscarPalavras("lua")).resolves.toEqual([]);
+
+    // Aprovação (POST) bem-sucedida.
+    simularFetch(new Response(null, { status: 204 }));
+    await requisitar("/api/admin/words/lua/senses/s1/approve", { metodo: "POST" });
+
+    // A mesma busca vai de novo à API, em vez de devolver o resultado vazio guardado.
+    const fetch = vi.fn(async (caminho: string) =>
+      caminho.startsWith("/api/words/search")
+        ? Response.json({ query: "lua", items: [{ wordId: "lua", term: "Lua", match: "EXACT" }] })
+        : Response.json({ wordId: "lua", term: "Lua", senses: [] }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const resultado = await buscarPalavras("lua");
+    expect(resultado.map((p) => p.slug)).toEqual(["lua"]);
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/words/search?q=lua",
+      expect.anything(),
+    );
   });
 });
